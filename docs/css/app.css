@@ -168,13 +168,14 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 500; margin: 0; }
 .wrow { border-top: 1px solid var(--line); padding: 10px 0; min-height: 76px; }
 .wrow.today .wday { background: var(--soft); }
 .wday { border-radius: 10px; padding: 6px 10px; display: flex; flex-direction: column; gap: 6px; }
-.wday > div { display: flex; align-items: baseline; gap: 10px; }
-.wday > div span { font-size: 13px; font-weight: 700; letter-spacing: .12em; color: var(--muted); }
-.wrow.today .wday > div span { color: var(--red); }
-.wday > div b { font-size: 30px; font-weight: 600; }
+.wday > .wdate { display: flex; align-items: baseline; gap: 10px; }
+.wdate span { font-size: 13px; font-weight: 700; letter-spacing: .12em; color: var(--muted); }
+.wrow.today .wdate span { color: var(--red); }
+.wdate b { font-size: 30px; font-weight: 600; }
 .wcell { display: flex; flex-direction: column; gap: 6px; }
-.chip { background: var(--pbg); color: var(--pink); border-radius: 8px; padding: 7px 10px; font-size: 15px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.chip b { font-variant-numeric: tabular-nums; }
+.chip { background: var(--pbg); color: var(--pink); border-left: 4px solid var(--pline); border-radius: 8px; padding: 6px 10px 7px; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.chip b { font-size: 12px; font-weight: 700; letter-spacing: .04em; opacity: .75; font-variant-numeric: tabular-nums; }
+.chip span { font-size: 15px; font-weight: 500; line-height: 1.25; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 
 /* ---------- Compra ---------- */
 .compra-main { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
