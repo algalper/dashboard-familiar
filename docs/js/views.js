@@ -162,19 +162,48 @@ function personColumn(person, now, ui) {
 }
 
 const HABIT_ICON = { Ejercicio: 'run', 'Alimentación': 'apple', Relaciones: 'people', Mentalidad: 'bulb', Salud: 'heart' };
+const CARD_LIST = { fact: FACTS, habit: HABITS };
+const dayKey = (now) => `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}`;
 
-// Hábito del día: uno por día en el orden de la lista, sin repetir hasta acabarla (también al cambiar de año).
-function habitCard(now) {
-  const day = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
-  const [cat, title, text] = HABITS[day % HABITS.length];
-  return `<section class="fact habit"><div><div class="klabel">HÁBITO DEL DÍA · ${esc(cat.toUpperCase())}</div><h3>${esc(title)}</h3><p>${esc(text)}</p></div><div class="fact-art">${ICON[HABIT_ICON[cat]] || ICON.heart}</div></section>`;
+// Elección del día. ¿Sabías que…?: por día del año. Hábito: días desde 1970, sin repetir hasta acabar la lista (también al cambiar de año).
+function dailyIndex(kind, now) {
+  if (kind === 'habit') return Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000) % HABITS.length;
+  const day = Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 86400000);
+  return (day + now.getFullYear()) % FACTS.length;
 }
 
-function factCard(now) {
-  const start = new Date(now.getFullYear(), 0, 0);
-  const day = Math.floor((now - start) / 86400000);
-  const [cat, title, text] = FACTS[(day + now.getFullYear()) % FACTS.length];
-  return `<section class="fact"><div><div class="klabel">¿SABÍAS QUE…? · ${esc(cat.toUpperCase())}</div><h3>${esc(title)}</h3><p>${esc(text)}</p></div><div class="fact-art">${ICON.sparkle}</div></section>`;
+// Lo que se ve: el del día, o el que se haya pedido con el botón de refrescar (solo hasta recargar la app o cambiar de día).
+function cardIndex(kind, now, ui) {
+  const s = ui.cards?.[kind];
+  return s && s.day === dayKey(now) ? s.idx : dailyIndex(kind, now);
+}
+
+// Botón de refrescar: otro al azar, sin repetir hasta haber visto toda la lista.
+export function nextCard(ui, kind) {
+  const now = new Date(), day = dayKey(now), len = CARD_LIST[kind].length;
+  ui.cards ||= {};
+  let s = ui.cards[kind];
+  if (!s || s.day !== day) s = ui.cards[kind] = { day, idx: dailyIndex(kind, now), seen: [] };
+  if (!s.seen.includes(s.idx)) s.seen.push(s.idx);
+  if (s.seen.length >= len) s.seen = [s.idx];
+  const left = [];
+  for (let i = 0; i < len; i++) if (!s.seen.includes(i)) left.push(i);
+  s.idx = left[Math.floor(Math.random() * left.length)];
+  s.seen.push(s.idx);
+}
+
+function card(kind, label, icon, [cat, title, text]) {
+  return `<section class="fact ${kind === 'habit' ? 'habit' : ''}"><div><div class="klabel">${label} · ${esc(cat.toUpperCase())}</div><h3>${esc(title)}</h3><p>${esc(text)}</p></div>
+    <div class="fact-side"><div class="fact-art">${icon}</div><button class="fact-next" data-act="next-card" data-kind="${kind}" aria-label="Otro">${ICON.refresh}</button></div></section>`;
+}
+
+function habitCard(now, ui) {
+  const h = HABITS[cardIndex('habit', now, ui)];
+  return card('habit', 'HÁBITO DEL DÍA', ICON[HABIT_ICON[h[0]]] || ICON.heart, h);
+}
+
+function factCard(now, ui) {
+  return card('fact', '¿SABÍAS QUE…?', ICON.sparkle, FACTS[cardIndex('fact', now, ui)]);
 }
 
 export function hoy(ui) {
@@ -192,7 +221,7 @@ export function hoy(ui) {
     ${eventRow(now)}
     <div class="hoy-main">
       <div class="cols">${PERSON_IDS.map((p) => personColumn(p, now, ui)).join('')}</div>
-      <div class="hoy-cards">${factCard(now)}${habitCard(now)}</div>
+      <div class="hoy-cards">${factCard(now, ui)}${habitCard(now, ui)}</div>
       <aside class="hoy-side">
         <div class="klabel">${ini('sofia', 'sm')} EVENTOS SOFÍA</div>
         <div class="sevs">${sofiaEvents(now, ui)}</div>

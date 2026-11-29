@@ -7,7 +7,7 @@ const app = document.getElementById('app');
 const modalRoot = document.getElementById('modal');
 const toastEl = document.getElementById('toast');
 
-const ui = { page: 'hoy', weekOffset: 0, monthOffset: 0, metasTab: 'semana', expanded: {}, test: {} };
+const ui = { page: 'hoy', weekOffset: 0, monthOffset: 0, metasTab: 'semana', expanded: {}, test: {}, cards: {} };
 const PAGE_IDS = new Set([...V.PAGES.map(([id]) => id), 'ajustes']);
 
 function pageFromHash() {
@@ -84,6 +84,7 @@ document.addEventListener('click', (ev) => {
       safely(() => { M.completeTask(g); toast('¡Meta cumplida! 🎉'); });
       break;
     }
+    case 'next-card': V.nextCard(ui, el.dataset.kind); render(); break;
     case 'expand': ui.expanded[el.dataset.person] = !ui.expanded[el.dataset.person]; render(); break;
     case 'week': ui.weekOffset = el.dataset.d === '0' ? 0 : ui.weekOffset + Number(el.dataset.d); render(); break;
     case 'month': ui.monthOffset += Number(el.dataset.d); render(); break;
