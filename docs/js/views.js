@@ -15,7 +15,7 @@ const pageHead = (title, sub, right = '') => `<header class="phead"><h1>${title}
 
 // ---------- Barra lateral ----------
 export const PAGES = [
-  ['hoy', 'Hoy'], ['semana', 'Semana'], ['compra', 'Compra'], ['menu', 'Menú'], ['tareas', 'Tareas'], ['metas', 'Metas'],
+  ['hoy', 'Hoy'], ['semana', 'Semana'], ['metas', 'Metas'], ['tareas', 'Tareas'], ['compra', 'Compra'], ['menu', 'Menú'],
 ];
 
 export function sidebar(page) {
