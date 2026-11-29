@@ -28,6 +28,8 @@ No build step: plain HTML, CSS and ES modules in `docs/`, no dependencies.
   Pale colours are tinted backgrounds with dark text.
 - **Owner = title prefix**: `P:`, `M:`, `S:` or the letter plus a space (`M devolver chaqueta`). No prefix = Familia. The dashboard hides the prefix and shows the colour. Tasks created from the dashboard get the prefix automatically. Calendar event titles are read with the same rule.
 - **Hoy person columns** (Papá, Mamá, Sofía): weekly goal, then "PRÓXIMAS": that person's dated Casa tasks, earliest first (overdue and today included), max 5 with "+N más". Tasks without a due date only show on Tareas.
+- **Hoy event row** (below the weather): the next 5 calendar events as small cards, day and time on top, owner-colour stripe, title up to 2 lines; today's events tinted. Only the first timed event (within 24 h) gets the "Salir…" leave-by tag.
+- **Hoy right column**: "Eventos Sofía" (upcoming `S:` events, max 5 with "+N más"; empty: "Sin eventos de Sofía próximos"), then the Compra counter. No menu line on Hoy.
 - **V1 screens** (left sidebar, as in the reel screenshots IMG_7175–IMG_7191): Hoy (home, with weather and air quality for Rincón de la Victoria via Open-Meteo), Semana, Compra, Menú (typed by hand, no Thermomix/Cookidoo), Tareas, Metas. Out: sleep/baby logs, Sunday shopping message, washer alert.
 
 ## Data sources

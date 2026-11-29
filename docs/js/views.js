@@ -84,32 +84,50 @@ function ring(person, done, total) {
     <b>${done}/${total}</b><span>${p.label}</span></div>`;
 }
 
-function nextEvent(now) {
-  const evs = M.events(addDays(now, -1), addDays(now, 8)).filter((e) => !e.allDay && e.end > now);
-  return evs[0] || null;
+const EV_ROW = 5;
+const SOFIA_MAX = 5;
+
+// Próximos eventos del calendario (los de todo el día también), del más cercano al más lejano.
+function upcomingEvents(now, days = 15) {
+  return M.events(addDays(startOfDay(now), -1), addDays(startOfDay(now), days)).filter((e) => e.end > now);
 }
 
-function proximoCard(now) {
-  const e = nextEvent(now);
-  if (!e) {
-    return `<section class="next empty"><div class="next-k">PRÓXIMO</div><div class="next-t">${M.state.cfg.calUrl ? 'Nada en el calendario estos días' : 'Calendario sin conectar'}</div>
-      <div class="next-m">${M.state.cfg.calUrl ? 'Los eventos se añaden en la app Calendario.' : 'Añade el enlace del calendario en Ajustes.'}</div></section>`;
-  }
+const evWhen = (e, now) => `${shortDay(e.start, now)}${e.allDay ? '' : ` · ${fmtTime(e.start)}`}`;
+
+// Etiqueta "salir" del primer evento con hora.
+function leavePill(e, now) {
   const mins = Math.round((e.start - now) / 60000);
-  const leave = mins - (Number(M.state.cfg.leaveMin) || 15);
-  let pill, big = '';
-  if (mins <= 0) pill = 'EN CURSO';
-  else if (leave > 90) pill = `SALIR A LAS ${fmtTime(new Date(e.start.getTime() - (Number(M.state.cfg.leaveMin) || 15) * 60000))}`;
-  else if (leave > 0) pill = `SALIR EN ${leave} MIN`;
-  else { pill = 'SAL YA'; big = `<div class="next-big">${mins}<small>MIN</small></div>`; }
-  const day = sameDay(e.start, now) ? '' : ` · ${relDay(e.start, now).toUpperCase()}`;
-  return `<section class="next" style="${pv(e.person)}">
-    <div class="next-body">
-      <div class="next-k">PRÓXIMO · ${PEOPLE[e.person].label.toUpperCase()}${day}</div>
-      <div class="next-t">${esc(e.title)}</div>
-      <div class="next-m">${fmtTime(e.start)} – ${fmtTime(e.end)}${e.location ? ` · ${esc(e.location)}` : ''}</div>
-      <span class="pill">${ICON.car}${pill}</span>
-    </div>${big}</section>`;
+  const lm = Number(M.state.cfg.leaveMin) || 15;
+  const leave = mins - lm;
+  let txt;
+  if (mins <= 0) txt = 'En curso';
+  else if (leave > 90) txt = `Salir a las ${fmtTime(new Date(e.start.getTime() - lm * 60000))}`;
+  else if (leave > 0) txt = `Salir en ${leave} min`;
+  else txt = 'Sal ya';
+  return `<span class="evpill">${ICON.car}${txt}</span>`;
+}
+
+function eventRow(now) {
+  const evs = upcomingEvents(now).slice(0, EV_ROW);
+  if (!evs.length) {
+    return `<section class="evrow empty"><div class="klabel">PRÓXIMOS EVENTOS</div><span>${M.state.cfg.calUrl ? 'Nada en el calendario estos días. Los eventos se añaden en la app Calendario.' : 'Calendario sin conectar: añade el enlace en Ajustes.'}</span></section>`;
+  }
+  const firstTimed = evs.find((e) => !e.allDay);
+  const card = (e) => `<div class="evc ${sameDay(e.start, now) || e.start <= now ? 'today' : ''}" style="${pv(e.person)}">
+      <div class="evc-w">${evWhen(e, now)}</div>
+      <div class="evc-t">${esc(e.title)}</div>
+      ${e === firstTimed && e.start.getTime() - now < 864e5 ? leavePill(e, now) : ''}
+    </div>`;
+  return `<section class="evrow"><div class="klabel">PRÓXIMOS EVENTOS</div><div class="evcards">${evs.map(card).join('')}</div></section>`;
+}
+
+function sofiaEvents(now, ui) {
+  const evs = upcomingEvents(now, 60).filter((e) => e.person === 'sofia');
+  if (!evs.length) return '<div class="nada">Sin eventos de Sofía próximos</div>';
+  const open = ui.expanded?.sofiaEv;
+  const shown = open ? evs : evs.slice(0, SOFIA_MAX);
+  return shown.map((e) => `<div class="sev ${sameDay(e.start, now) ? 'today' : ''}" style="${pv('sofia')}"><b>${evWhen(e, now)}</b><span>${esc(e.title)}</span></div>`).join('')
+    + (evs.length > SOFIA_MAX ? `<button class="more" data-act="expand" data-person="sofiaEv">${open ? 'Ver menos' : `+${evs.length - SOFIA_MAX} más`}</button>` : '');
 }
 
 const NEXT_MAX = 5;
@@ -143,15 +161,6 @@ function personColumn(person, now, ui) {
   </div>`;
 }
 
-function upcoming(now) {
-  const s = startOfDay(now), e = addDays(s, 8);
-  const evs = M.events(now, e).map((ev) => ({ when: ev.start, allDay: ev.allDay, person: ev.person, title: ev.title }));
-  const tasks = M.casa().filter((t) => t.dueDate && t.dueDate >= s && t.dueDate < e).map((t) => ({ when: t.dueDate, allDay: true, person: t.person, title: t.title, task: true }));
-  const all = [...evs, ...tasks].sort((a, b) => a.when - b.when).slice(0, 7);
-  if (!all.length) return '<div class="nada">Nada importante en los próximos días</div>';
-  return all.map((x) => `<div class="up">${ini(x.person, 'sm')}<span><b>${relDay(x.when, now)}${x.allDay ? '' : ` ${fmtTime(x.when)}`}</b> · ${esc(x.title)}</span></div>`).join('');
-}
-
 function factCard(now) {
   const start = new Date(now.getFullYear(), 0, 0);
   const day = Math.floor((now - start) / 86400000);
@@ -162,8 +171,6 @@ function factCard(now) {
 export function hoy(ui) {
   const now = new Date();
   const goals = M.goals(now).filter((g) => g.period === 'semana');
-  const dishes = M.state.local.menu.dishes.length;
-  const missing = M.menuMissing().length;
   const shop = M.shopping();
   return `<section class="page hoy">
     <header class="hoy-top">
@@ -173,14 +180,13 @@ export function hoy(ui) {
         ${PERSON_IDS.map((p) => { const g = goals.filter((x) => x.person === p); return ring(p, g.filter((x) => x.done).length, g.length); }).join('')}
       </div></div>
     </header>
-    ${proximoCard(now)}
+    ${eventRow(now)}
     <div class="hoy-main">
       <div class="cols">${PERSON_IDS.map((p) => personColumn(p, now, ui)).join('')}</div>
       ${factCard(now)}
       <aside class="hoy-side">
-        <a class="menu-line" href="#menu" data-act="nav" data-page="menu">${ICON.menu}<span><b>Menú:</b> ${dishes} ${dishes === 1 ? 'receta' : 'recetas'} esta semana${missing ? ` · faltan ${missing} ingredientes` : ''}</span></a>
-        <div class="klabel">PRÓXIMOS DÍAS · LO IMPORTANTE</div>
-        <div class="ups">${upcoming(now)}</div>
+        <div class="klabel">${ini('sofia', 'sm')} EVENTOS SOFÍA</div>
+        <div class="sevs">${sofiaEvents(now, ui)}</div>
         <a class="shop-tile" href="#compra" data-act="nav" data-page="compra">
           <div><div class="klabel">COMPRA</div><div class="big">${shop.length}</div><div class="muted">por comprar</div></div>
           <ul>${shop.slice(0, 3).map((t) => `<li>${esc(t.title)}</li>`).join('')}${shop.length > 3 ? `<li class="muted">y ${shop.length - 3} más</li>` : ''}</ul>
