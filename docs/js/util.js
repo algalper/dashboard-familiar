@@ -46,6 +46,15 @@ export function relDay(d, now = new Date()) {
   return `${cap(DIAS[d.getDay()])} ${d.getDate()}`;
 }
 
+// Fecha corta de una tarea: "Hoy", "Mañana", "Jue 3 dic"
+const DIAS_CORTOS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+export function shortDay(d, now = new Date()) {
+  const diff = Math.round((startOfDay(d) - startOfDay(now)) / DAY);
+  if (diff === 0) return 'Hoy';
+  if (diff === 1) return 'Mañana';
+  return `${DIAS_CORTOS[d.getDay()]} ${d.getDate()} ${MESES[d.getMonth()].slice(0, 3)}`;
+}
+
 export function inDays(d, now = new Date()) {
   const diff = Math.round((startOfDay(d) - startOfDay(now)) / DAY);
   if (diff === 0) return 'hoy';
