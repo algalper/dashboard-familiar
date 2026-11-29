@@ -1,7 +1,7 @@
 // Pantallas del panel. Cada función devuelve HTML; main.js lo pinta y gestiona los toques.
 import {
   esc, norm, PEOPLE, PERSON_IDS, DIAS, DIAS_LUNES, LETRAS, MESES, cap, fmtTime, fmtLongDate, fmtShortDate,
-  relDay, inDays, ago, startOfDay, startOfWeek, startOfMonth, addDays, addMonths, sameDay, ymd, parseYmd, weekdayIndex,
+  relDay, shortDay, inDays, ago, startOfDay, startOfWeek, startOfMonth, addDays, addMonths, sameDay, ymd, parseYmd, weekdayIndex,
 } from './util.js';
 import { ICON } from './icons.js';
 import { FACTS, TONES, weatherInfo, aqiInfo } from './data.js';
@@ -112,11 +112,12 @@ function proximoCard(now) {
     </div>${big}</section>`;
 }
 
-function todayItems(person, now) {
-  const s = startOfDay(now), e = addDays(s, 1);
-  const evs = M.events(s, e).filter((ev) => ev.person === person || ev.person === 'familia').map((ev) => ({ kind: 'ev', ev, sort: ev.allDay ? 0 : ev.start.getTime() }));
-  const tasks = M.casa().filter((t) => t.person === person && t.dueDate && t.dueDate < e).map((t) => ({ kind: 'task', t, sort: Infinity }));
-  return [...evs, ...tasks].sort((a, b) => a.sort - b.sort);
+const NEXT_MAX = 5;
+
+// Tareas de la persona con fecha, de la más temprana a la más lejana (incluye atrasadas y de hoy).
+function nextTasks(person) {
+  const key = (t) => t.due?.datetime || t.due?.date || '';
+  return M.casa().filter((t) => t.person === person && t.dueDate).sort((a, b) => (a.dueDate - b.dueDate) || key(a).localeCompare(key(b)));
 }
 
 function personColumn(person, now, ui) {
@@ -124,24 +125,21 @@ function personColumn(person, now, ui) {
   const weekly = M.goals(now).filter((g) => g.person === person && g.period === 'semana');
   const done = weekly.filter((g) => g.done).length;
   const goal = weekly.find((g) => !g.done) || weekly[0];
-  const items = todayItems(person, now);
+  const items = nextTasks(person);
   const open = ui.expanded?.[person];
-  const shown = open ? items : items.slice(0, 3);
-  const row = (it) => {
-    if (it.kind === 'ev') {
-      const ev = it.ev;
-      return `<div class="item ev" style="${pv(ev.person)}"><small>${ev.allDay ? 'Todo el día' : fmtTime(ev.start)}${ev.person === 'familia' && person !== 'familia' ? ' · Familia' : ''}</small>${esc(ev.title)}</div>`;
-    }
-    const t = it.t;
+  const shown = open ? items : items.slice(0, NEXT_MAX);
+  const row = (t) => {
     const late = t.dueDate < startOfDay(now);
-    return `<button class="item task" data-act="complete" data-id="${esc(t.id)}">${circ(false)}<span>${esc(t.title)}${late ? '<small class="late">Atrasada</small>' : ''}</span></button>`;
+    const time = t.due?.datetime ? ` · ${fmtTime(new Date(t.due.datetime))}` : '';
+    const when = late ? `Atrasada · ${shortDay(t.dueDate, now)}` : `${shortDay(t.dueDate, now)}${time}`;
+    return `<button class="item task" data-act="complete" data-id="${esc(t.id)}">${circ(false)}<span>${esc(t.title)}<small${late ? ' class="late"' : ''}>${when}</small></span></button>`;
   };
   return `<div class="pcol" style="${pv(person)}">
     <div class="phd">${ini(person)}<span>${p.label.toUpperCase()}</span></div>
     ${goal ? `<button class="goal-row ${goal.done ? 'done' : ''}" data-act="goal" data-id="${esc(goal.id)}">${box(goal.done)}<span>${esc(goal.title)}</span><em>${done}/${weekly.length}</em></button>` : '<div class="goal-row none">Sin meta esta semana</div>'}
-    <div class="klabel">HOY</div>
-    ${shown.map(row).join('') || '<div class="nada">Nada para hoy</div>'}
-    ${items.length > 3 ? `<button class="more" data-act="expand" data-person="${person}">${open ? 'Ver menos' : `+${items.length - 3} más hoy`}</button>` : ''}
+    <div class="klabel">PRÓXIMAS</div>
+    ${shown.map(row).join('') || '<div class="nada">Nada próximo</div>'}
+    ${items.length > NEXT_MAX ? `<button class="more" data-act="expand" data-person="${person}">${open ? 'Ver menos' : `+${items.length - NEXT_MAX} más`}</button>` : ''}
   </div>`;
 }
 
