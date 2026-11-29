@@ -4,7 +4,7 @@ import {
   relDay, shortDay, inDays, ago, startOfDay, startOfWeek, startOfMonth, addDays, addMonths, sameDay, ymd, parseYmd, weekdayIndex,
 } from './util.js';
 import { ICON } from './icons.js';
-import { FACTS, TONES, weatherInfo, aqiInfo } from './data.js';
+import { FACTS, HABITS, TONES, weatherInfo, aqiInfo } from './data.js';
 import * as M from './model.js';
 
 const pv = (id) => { const p = PEOPLE[id]; return `--pc:${p.color};--pbg:${p.bg};--pink:${p.ink};--pline:${p.line};--pon:${p.onColor}`; };
@@ -161,6 +161,15 @@ function personColumn(person, now, ui) {
   </div>`;
 }
 
+const HABIT_ICON = { Ejercicio: 'run', 'Alimentación': 'apple', Relaciones: 'people', Mentalidad: 'bulb', Salud: 'heart' };
+
+// Hábito del día: uno por día en el orden de la lista, sin repetir hasta acabarla (también al cambiar de año).
+function habitCard(now) {
+  const day = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
+  const [cat, title, text] = HABITS[day % HABITS.length];
+  return `<section class="fact habit"><div><div class="klabel">HÁBITO DEL DÍA · ${esc(cat.toUpperCase())}</div><h3>${esc(title)}</h3><p>${esc(text)}</p></div><div class="fact-art">${ICON[HABIT_ICON[cat]] || ICON.heart}</div></section>`;
+}
+
 function factCard(now) {
   const start = new Date(now.getFullYear(), 0, 0);
   const day = Math.floor((now - start) / 86400000);
@@ -183,7 +192,7 @@ export function hoy(ui) {
     ${eventRow(now)}
     <div class="hoy-main">
       <div class="cols">${PERSON_IDS.map((p) => personColumn(p, now, ui)).join('')}</div>
-      ${factCard(now)}
+      <div class="hoy-cards">${factCard(now)}${habitCard(now)}</div>
       <aside class="hoy-side">
         <div class="klabel">${ini('sofia', 'sm')} EVENTOS SOFÍA</div>
         <div class="sevs">${sofiaEvents(now, ui)}</div>
