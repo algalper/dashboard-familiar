@@ -78,10 +78,10 @@ export function ago(ts, now = Date.now()) {
 // ---------- Personas ----------
 // color = color oficial; ink = texto oscuro sobre fondo pálido; line = trazo visible sobre blanco.
 export const PEOPLE = {
-  papa: { id: 'papa', label: 'Papá', initial: 'P', color: '#1F3A68', bg: '#DFE5F0', ink: '#1F3A68', line: '#1F3A68', onColor: '#FFFFFF' },
-  mama: { id: 'mama', label: 'Mamá', initial: 'M', color: '#F3E3A3', bg: '#FBF3D5', ink: '#5E4E0E', line: '#C9AD45', onColor: '#4A3D08' },
-  sofia: { id: 'sofia', label: 'Sofía', initial: 'S', color: '#F4D3D6', bg: '#FBE9EB', ink: '#7A3540', line: '#D9909A', onColor: '#5E2630' },
-  familia: { id: 'familia', label: 'Familia', initial: 'F', color: '#8A8580', bg: '#EEECE9', ink: '#4A4642', line: '#8A8580', onColor: '#FFFFFF' },
+  papa: { id: 'papa', label: 'Papá', initial: 'P', color: '#1F3A68', bg: '#DFE5F0', tint: '#ECF0F7', ink: '#1F3A68', line: '#1F3A68', onColor: '#FFFFFF' },
+  mama: { id: 'mama', label: 'Mamá', initial: 'M', color: '#F3E3A3', bg: '#FBF3D5', tint: '#FDF9E9', ink: '#5E4E0E', line: '#C9AD45', onColor: '#4A3D08' },
+  sofia: { id: 'sofia', label: 'Sofía', initial: 'S', color: '#F4D3D6', bg: '#FBE9EB', tint: '#FDF3F4', ink: '#7A3540', line: '#D9909A', onColor: '#5E2630' },
+  familia: { id: 'familia', label: 'Familia', initial: 'F', color: '#8A8580', bg: '#EEECE9', tint: '#F4F3F1', ink: '#4A4642', line: '#8A8580', onColor: '#FFFFFF' },
 };
 export const PERSON_IDS = ['papa', 'mama', 'sofia'];
 
