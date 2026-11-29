@@ -95,6 +95,29 @@ export function ownerOf(title, labels = []) {
   const m = PREFIX_RE.exec(title || '');
   return m ? PREFIX_TO_PERSON[m[1]] : 'familia';
 }
+// Palabras clave para asignar eventos del calendario sin prefijo (edítalas aquí).
+// Se comparan sin mayúsculas ni acentos y como palabra entera ("Alba" no vale dentro de "albaricoque").
+// Si el título nombra a varias personas, gana la que aparece primero. El prefijo P:/M:/S: siempre manda.
+export const EVENT_KEYWORDS = {
+  papa: ['fito', 'papá'],
+  mama: ['mamá', 'Alba'],
+  sofia: ['sofía', 'niña'],
+};
+const KEYWORD_RES = Object.entries(EVENT_KEYWORDS).flatMap(([person, words]) =>
+  words.map((w) => ({ person, re: new RegExp(`(^|[^a-z0-9])${norm(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=$|[^a-z0-9])`) })));
+
+// Dueño de un evento: prefijo en el título y, si no hay, la primera palabra clave que aparezca.
+export function eventOwnerOf(title) {
+  if (PREFIX_RE.test(title || '')) return ownerOf(title);
+  const t = norm(title);
+  let best = null;
+  for (const { person, re } of KEYWORD_RES) {
+    const m = re.exec(t);
+    if (m && (!best || m.index < best.at)) best = { person, at: m.index };
+  }
+  return best ? best.person : 'familia';
+}
+
 export const stripPrefix = (title) => String(title || '').replace(PREFIX_RE, '');
 // Todoist usa Markdown ligero; quitamos los enlaces para mostrar solo el texto.
 export const cleanTitle = (title) => cap(stripPrefix(title).replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').trim());
