@@ -3,7 +3,7 @@ import {
   norm, uid, ymd, parseYmd, addDays, startOfDay, startOfWeek, startOfMonth, addMonths,
   ownerOf, eventOwnerOf, cleanTitle, personLabelName, PEOPLE,
 } from './util.js';
-import { todoist, fetchCalendar, fetchWeather } from './api.js';
+import { todoist, fetchCalendar, fetchWeather, cleanUrl, cleanWorker } from './api.js';
 import { expandEvents } from './ics.js';
 import { DEFAULT_PRODUCTS } from './data.js';
 import { demoTodoist, demoCalendar, demoWeather } from './demo.js';
@@ -40,7 +40,9 @@ let listeners = [];
 export const onChange = (fn) => listeners.push(fn);
 const emit = () => listeners.forEach((fn) => fn());
 
-export function saveCfg(cfg) { state.cfg = { ...state.cfg, ...cfg }; store('cfg', state.cfg); client = null; }
+const tidyCfg = (c) => ({ ...c, token: String(c.token || '').trim(), calUrl: c.calUrl === 'demo' ? c.calUrl : cleanUrl(c.calUrl), workerUrl: cleanWorker(c.workerUrl) });
+state.cfg = tidyCfg(state.cfg);
+export function saveCfg(cfg) { state.cfg = tidyCfg({ ...state.cfg, ...cfg }); store('cfg', state.cfg); client = null; }
 const saveCache = () => store('cache', state.cache);
 const saveOutbox = () => store('outbox', state.outbox);
 function saveLocal({ backup = true } = {}) {
@@ -374,6 +376,7 @@ export async function refreshCalendar() {
     const raw = DEMO ? demoCalendar() : await fetchCalendar(state.cfg.calUrl, state.cfg.workerUrl);
     // Solo guardamos lo necesario (y nada de hace más de 60 días que no se repita).
     const cutoff = addDays(new Date(), -60);
+    state.cache.calTotal = raw.length;
     state.cache.calRaw = raw.filter((e) => e.rrule || (e.end || e.start) >= cutoff).map((e) => ({
       uid: e.uid, title: e.title, location: e.location, start: e.start.toISOString(), end: e.end ? e.end.toISOString() : null,
       allDay: e.allDay, rrule: e.rrule, exdates: e.exdates, recurrenceId: e.recurrenceId, status: e.status, duration: e.duration,
@@ -415,7 +418,9 @@ export async function testTodoist(token) {
 export async function testCalendar(calUrl, workerUrl) {
   const raw = DEMO ? demoCalendar() : await fetchCalendar(calUrl, workerUrl);
   const now = new Date();
-  return expandEvents(raw, startOfDay(now), addDays(now, 14)).length;
+  const soon = expandEvents(raw, startOfDay(now), addDays(now, 14));
+  const last = raw.reduce((m, e) => (e.rrule ? m : Math.max(m, e.start.getTime())), 0);
+  return { total: raw.length, soon: soon.length, next: soon.find((e) => e.end > now)?.start || null, last: last ? new Date(last) : null };
 }
 
 export function resetDevice() {
