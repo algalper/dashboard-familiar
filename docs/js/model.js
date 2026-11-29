@@ -1,7 +1,7 @@
 // Estado de la app, sincronización con Todoist y calendario, y cola de cambios pendientes.
 import {
   norm, uid, ymd, parseYmd, addDays, startOfDay, startOfWeek, startOfMonth, addMonths,
-  ownerOf, cleanTitle, personLabelName, PEOPLE,
+  ownerOf, eventOwnerOf, cleanTitle, personLabelName, PEOPLE,
 } from './util.js';
 import { todoist, fetchCalendar, fetchWeather } from './api.js';
 import { expandEvents } from './ics.js';
@@ -129,7 +129,7 @@ function hydratedRaw() {
   return raw;
 }
 export function events(from, to) {
-  return expandEvents(hydratedRaw(), from, to).map((e) => ({ ...e, person: ownerOf(e.title), title: cleanTitle(e.title) }));
+  return expandEvents(hydratedRaw(), from, to).map((e) => ({ ...e, person: eventOwnerOf(e.title), title: cleanTitle(e.title) }));
 }
 
 export const menuMissing = () => state.local.menu.dishes.flatMap((d) => d.ingredients.filter((i) => !i.atHome));
