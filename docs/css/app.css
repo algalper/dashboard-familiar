@@ -119,7 +119,7 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 500; margin: 0; }
 .evc { color: var(--ink); box-shadow: 0 0 0 2px rgba(255,255,255,.85); }
 .evrow.empty { flex-direction: row; align-items: center; gap: 14px; padding: 16px 20px; color: rgba(255,255,255,.9); font-size: 15px; }
 .evcards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
-.evc { display: flex; flex-direction: column; gap: 3px; min-width: 0; background: var(--card); border: 1px solid var(--line); border-left: 6px solid var(--pline); border-radius: 12px; padding: 8px 12px; }
+.evc { display: flex; flex-direction: column; gap: 3px; min-width: 0; background: var(--ptint); border: 1px solid var(--line); border-left: 6px solid var(--pline); border-radius: 12px; padding: 8px 12px; }
 .evc.today { background: var(--pbg); color: var(--pink); border-color: var(--pline); }
 .evc-w { font-size: 12px; font-weight: 700; letter-spacing: .06em; color: var(--muted); text-transform: uppercase; }
 .evc.today .evc-w { color: var(--red); }
@@ -129,7 +129,10 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 500; margin: 0; }
 
 .hoy-main { display: grid; grid-template-columns: minmax(0, 2.6fr) minmax(260px, 1fr); grid-template-rows: auto auto; gap: 14px 20px; }
 .cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.pcol { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.pcol { display: flex; flex-direction: column; gap: 6px; min-width: 0; position: relative; isolation: isolate; }
+/* Fondo suave del color de cada persona detrás de toda la columna; va por fuera del flujo para no mover nada. */
+.pcol::before { content: ''; position: absolute; z-index: -1; inset: 0 -5px -8px; background: var(--ptint); border-top: 4px solid var(--pline); border-radius: 4px 4px 12px 12px; }
+.pcol .phd { border-top: 0; padding-top: 14px; }
 .goal-row { display: flex; align-items: center; gap: 10px; background: var(--pbg); border-radius: 12px; padding: 10px 12px; min-height: 54px; font-size: 16px; }
 .goal-row > span:not(.box) { flex: 1; line-height: 1.2; }
 .goal-row em { font-style: normal; font-size: 13px; color: var(--muted); }

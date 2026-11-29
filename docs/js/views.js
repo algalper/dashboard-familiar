@@ -7,7 +7,7 @@ import { ICON } from './icons.js';
 import { FACTS, HABITS, TONES, weatherInfo, aqiInfo } from './data.js';
 import * as M from './model.js';
 
-const pv = (id) => { const p = PEOPLE[id]; return `--pc:${p.color};--pbg:${p.bg};--pink:${p.ink};--pline:${p.line};--pon:${p.onColor}`; };
+const pv = (id) => { const p = PEOPLE[id]; return `--pc:${p.color};--pbg:${p.bg};--ptint:${p.tint};--pink:${p.ink};--pline:${p.line};--pon:${p.onColor}`; };
 const ini = (id, cls = '') => `<span class="ini ${cls}" style="${pv(id)}">${PEOPLE[id].initial}</span>`;
 const box = (done) => `<span class="box ${done ? 'on' : ''}">${done ? ICON.check : ''}</span>`;
 const circ = (done) => `<span class="circ ${done ? 'on' : ''}">${done ? ICON.check : ''}</span>`;
