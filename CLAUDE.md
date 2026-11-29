@@ -7,7 +7,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Web app for the family iPad (Alfonso = Papá, Alba = Mamá, baby Sofía, born 1 Jun 2026).
 Approved PRD: https://claude.ai/artifact/2rs4hDuzPc1kHpG3RiJhxi — read it before building screens. Where it still describes the Shortcut/Cloudflare sync, this file wins (plan changed on 29 Nov 2026).
 
-No build, lint or test commands exist yet. Add them here when the first app code lands.
+No build step: plain HTML, CSS and ES modules in `docs/`, no dependencies.
+
+- Preview locally: `cd docs && python3 -m http.server 8765`, then open `http://localhost:8765/?demo#hoy` (demo mode uses in-memory sample data, no Todoist or calendar needed, and stores under the `panel-demo.` localStorage prefix).
+- No test suite or linter. Check changes by driving the demo with Playwright at iPad landscape size (1180×820, `timezoneId: 'Europe/Madrid'`).
+- When adding or renaming a file in `docs/`, add it to `FILES` in `docs/sw.js` and bump `CACHE`.
 
 ## Fixed decisions (from the PRD)
 
@@ -33,18 +37,26 @@ Todoist REST API (read + write)  ─┐
 iCloud calendar public link (ICS) ─┘    (read only)
 ```
 
-- **Todoist** (free plan, personal API token) holds three projects:
+- **Todoist** (free plan, personal API token, API v1 called straight from Safari) holds four projects:
   - **"Compra"**: the shopping list, shown on the Compra page.
   - **"Casa"**: home tasks, shown on the Tareas page.
-  - **"Metas"**: weekly and monthly goals, shown in their own section on the same page as the tasks, kept apart from them.
+  - **"Metas"**: weekly and monthly goals (sections "Semana" and "Mes"), each a repeating task, shown beside the tasks and on the Metas page.
+  - **"Panel"** (private): one task "Copia del panel (no borrar)" whose description holds a JSON backup of goal history, menu and product buttons.
+- Owner of a task: Todoist label `papa` / `mama` / `sofia`, or the title prefix. Tasks created on the dashboard get both.
+- A goal counts as done for the period if the goal log has a completion in it (logged on tap, or read from Todoist's completed tasks), or if Todoist already moved its due date past the period. Goals created on the dashboard use `cada semana` / `cada mes`.
 - The dashboard reads tasks and can create and complete them.
 - The API token is a secret: never commit it to the repo.
 - **Calendar**: the shared iCloud family calendar, read only through its public share link (ICS feed). The dashboard does not create or edit events; they are added in the Calendar app.
+- iCloud sends no CORS headers, so Safari reads the feed through `worker/worker.js`, a Cloudflare Worker (free plan, approved by Alfonso on 29 Nov 2026) that only forwards `https://*.icloud.com/published/…` files and stores nothing. The iPad keeps the calendar link; the Worker holds no secrets.
+- The token, calendar link and Worker address are typed once on the Ajustes screen and kept only in the iPad's localStorage. Never commit them.
+- Weather and air quality: Open-Meteo, no key, attribution shown on Hoy.
 
 ## Repo layout
 
 - `docs/` — static site served by GitHub Pages (main branch, `/docs`).
-- `worker/worker.js` and the current `docs/index.html` are left over from the cancelled Shortcut/Cloudflare sync test and are not part of the plan.
+  - `js/main.js` start-up, taps and refresh timers; `js/model.js` state, Todoist sync, offline outbox, goals, Panel backup; `js/views.js` the screens; `js/api.js` Todoist, calendar and Open-Meteo calls; `js/ics.js` ICS parser with repeating events; `js/util.js` dates in Spanish, people and colours; `js/data.js` product buttons, daily facts, weather texts; `js/demo.js` demo data.
+  - `sw.js` caches the app for instant, offline start.
+- `worker/worker.js` — the calendar forwarder, pasted into the Cloudflare dashboard editor.
 
 ## Working with Alfonso
 
