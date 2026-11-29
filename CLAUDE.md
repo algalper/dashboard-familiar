@@ -2,40 +2,47 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Project status
+## Panel familiar
 
-The repository has no application code yet: no build, lint or test commands exist. Add them here when the first code lands.
+Web app for the family iPad (Alfonso = Papá, Alba = Mamá, baby Sofía, born 1 Jun 2026).
+Approved PRD: https://claude.ai/artifact/2rs4hDuzPc1kHpG3RiJhxi — read it before building screens. Where it still describes the Shortcut/Cloudflare sync, this file wins (plan changed on 29 Nov 2026).
 
-The approved PRD is a Claude Doc: https://claude.ai/artifact/2rs4hDuzPc1kHpG3RiJhxi. Read it before building; it holds the detailed decisions summarised below. The screenshots of the reel being recreated are in the project files (`IMG_7175.PNG` to `IMG_7191.PNG`).
+No build, lint or test commands exist yet. Add them here when the first app code lands.
 
-## What this is
+## Fixed decisions (from the PRD)
 
-A family dashboard web app for one shared iPad (latest iPadOS, signed in with Alfonso's Apple ID). No login, a single shared view, zero running cost, minimalist design.
-
-- **All UI text is in Spanish.** Conversation with the owner is in English.
-- Left sidebar with six pages: Hoy (home, includes weather), Semana, Compra, Menú, Tareas, Metas.
-- Weather for Rincón de la Victoria (Málaga) from Open-Meteo (free, no key, attribution required).
-- Weeks start on Monday.
-- Out of scope for v1: Thermomix/Cookidoo links, Sunday shopping message, washing-machine reminder, sleep tracking.
-
-## People and ownership
-
-- Labels and colours: Papá (Alfonso) dark blue, Mamá (Alba) creamy light yellow, Sofía (born 1 June) creamy light pink. Items with no owner belong to "Familia".
-- Ownership comes from a prefix in the item title within one shared list, e.g. `M devolver chaqueta` → Mamá. Prefixes: `P`, `M`, `S`; none = Familia. Strip the prefix for display.
+- **UI language: Spanish**, everywhere (labels, dates, errors). Alfonso writes to Claude in English.
+- **Zero cost**, no login, minimalist, one shared view. Landscape iPad, large type, big tap targets.
+- **Weeks start on Monday** (L M X J V S D). Weekly goals reset Monday 00:00.
+- **People and colours** (one colour per person, used everywhere):
+  | Person | Label | Colour | Prefix |
+  |---|---|---|---|
+  | Alfonso | Papá | dark blue `#1F3A68` | `P` |
+  | Alba | Mamá | cream yellow `#F3E3A3` | `M` |
+  | Sofía | Sofía | cream pink `#F4D3D6` | `S` |
+  | everyone | Familia | warm grey `#8A8580` | none |
+  Pale colours are tinted backgrounds with dark text.
+- **Owner = title prefix**: `P:`, `M:`, `S:` or the letter plus a space (`M devolver chaqueta`). No prefix = Familia. The dashboard hides the prefix and shows the colour. Tasks created from the dashboard get the prefix automatically. Calendar event titles are read with the same rule.
+- **V1 screens** (left sidebar, as in the reel screenshots IMG_7175–IMG_7191): Hoy (home, with weather and air quality for Rincón de la Victoria via Open-Meteo), Semana, Compra, Menú (typed by hand, no Thermomix/Cookidoo), Tareas, Metas. Out: sleep/baby logs, Sunday shopping message, washer alert.
 
 ## Data sources
 
-- iCloud Reminders lists: **"Compra"** (shopping) and **"La Bicholista"** (tasks, milestones, important things).
-- One shared iCloud family calendar.
-- The dashboard can create calendar events and tasks, not only read them.
-- The Menú is typed by hand in the dashboard.
+```
+Todoist REST API (read + write)  ─┐
+                                   ├─>  dashboard on GitHub Pages (static)
+iCloud calendar public link (ICS) ─┘    (read only)
+```
 
-## Sync architecture
+- **Todoist** (free plan, personal API token) holds the lists: projects **"Compra"** (shopping) and **"La Bicholista"** (tasks, Sofía's milestones, errands), shown on the Compra and Tareas pages. The dashboard reads tasks and can create and complete them.
+- The API token is a secret: never commit it to the repo.
+- **Calendar**: the shared iCloud family calendar, read only through its public share link (ICS feed). The dashboard does not create or edit events; they are added in the Calendar app.
 
-Apple Reminders are not reachable over CalDAV (since iOS 13 upgraded reminders), so data flows through an iOS Shortcut rather than a server talking to iCloud directly:
+## Repo layout
 
-- Static app hosted on GitHub Pages.
-- iOS Shortcut "Sincronizar panel" on the iPad and both iPhones reads/writes Reminders and Calendar, without an Apple password. It is triggered by the dashboard's Actualizar button (x-callback; output comes back in `result`), by time-of-day automations on the iPad, and by a "Reminders opened" automation on the iPhones.
-- A free Cloudflare Worker + KV acts as the mailbox between Shortcut runs and the page, enabling scheduled hands-off sync. Stay within KV free limits (100k reads / 1k writes per day), so batch writes.
+- `docs/` — static site served by GitHub Pages (main branch, `/docs`).
+- `worker/worker.js` and the current `docs/index.html` are left over from the cancelled Shortcut/Cloudflare sync test and are not part of the plan.
 
-Still unverified on device: matching reminders by list + title + due date, automations running without a confirmation prompt, and that Shortcuts cannot read a reminder's creator/assignee (hence the title-prefix convention).
+## Working with Alfonso
+
+- One step at a time; ask before assuming anything ambiguous.
+- Setup steps for him must be plain, numbered and non-technical (no command line).
