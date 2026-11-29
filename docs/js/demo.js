@@ -92,6 +92,11 @@ export function demoCalendar() {
     + `BEGIN:VEVENT\r\nUID:h\r\nSUMMARY:Cumpleaños de la tía Carmen\r\nDTSTART;VALUE=DATE:${dd(2)}\r\nDTEND;VALUE=DATE:${dd(3)}\r\nEND:VEVENT\r\n`
     + ev('i', 'M: Peluquería', dt(3, 12, 0), dt(3, 13, 0))
     + ev('j', 'P: Vuelo a Madrid', dt(4, 7, 30), dt(4, 9, 0))
+    + ev('l', 'Llamada con enfermería', dt(-mon - 3, 18, 0), dt(-mon - 3, 18, 30))
+    + ev('m', 'Revisión del pediatra', dt(-mon - 2, 10, 30), dt(-mon - 2, 11, 0))
+    + ev('n', 'Su cita en Rincón de la Victoria', dt(-mon - 2, 12, 44), dt(-mon - 2, 13, 30))
+    + ev('o', 'S: Revisión del pediatra en el centro de salud de Rincón de la Victoria con la vacuna', dt(2, 10, 30), dt(2, 11, 0))
+    + ev('q', 'Su cita en Rincón de la Victoria', dt(2, 12, 44), dt(2, 13, 30))
     + 'END:VCALENDAR\r\n';
   return parseICS(ics);
 }

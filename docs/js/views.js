@@ -197,14 +197,14 @@ export function semana(ui) {
   const we = addDays(ws, 7);
   const evs = M.events(ws, we);
   const range = `${fmtShortDate(ws)} – ${fmtShortDate(addDays(we, -1))}`;
-  const chip = (e) => `<div class="chip" style="${pv(e.person)}"><b>${e.allDay ? 'Todo el día' : fmtTime(e.start)}</b> ${esc(e.title)}</div>`;
+  const chip = (e) => `<div class="chip" style="${pv(e.person)}" title="${esc(e.title)}"><b>${e.allDay ? 'Todo el día' : fmtTime(e.start)}</b><span>${esc(e.title)}</span></div>`;
   const rows = [];
   for (let i = 0; i < 7; i++) {
     const d = addDays(ws, i), de = addDays(d, 1);
     const dayEvs = evs.filter((e) => e.start < de && e.end > d);
     const isToday = sameDay(d, now);
     rows.push(`<div class="wrow ${isToday ? 'today' : ''}">
-      <div class="wday"><div><span>${isToday ? 'HOY' : sameDay(d, addDays(now, 1)) ? 'MAÑANA' : DIAS[d.getDay()].toUpperCase()}</span><b>${d.getDate()}</b></div>
+      <div class="wday"><div class="wdate"><span>${isToday ? 'HOY' : sameDay(d, addDays(now, 1)) ? 'MAÑANA' : DIAS[d.getDay()].toUpperCase()}</span><b>${d.getDate()}</b></div>
         ${dayEvs.filter((e) => e.person === 'familia').map(chip).join('')}</div>
       ${PERSON_IDS.map((p) => `<div class="wcell">${dayEvs.filter((e) => e.person === p).map(chip).join('')}</div>`).join('')}
     </div>`);
