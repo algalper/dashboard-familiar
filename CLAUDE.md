@@ -52,6 +52,7 @@ iCloud calendar public link (ICS) ─┘    (read only)
 - The API token is a secret: never commit it to the repo.
 - **Calendar**: the shared iCloud family calendar, read only through its public share link (ICS feed). The dashboard does not create or edit events; they are added in the Calendar app.
 - iCloud sends no CORS headers, so Safari reads the feed through `worker/worker.js`, a Cloudflare Worker (free plan, approved by Alfonso on 29 Nov 2026) that only forwards `https://*.icloud.com/published/…` files and stores nothing. The iPad keeps the calendar link; the Worker holds no secrets.
+- Calendar reads time out (12 s in the app, 8 s in the Worker for iCloud) and every failure shows a short Spanish reason in the blue box and in "Probar calendario" (Worker down vs iCloud not answering, 404, empty calendar, not a calendar). Settings values are stripped of spaces and invisible characters.
 - The token, calendar link and Worker address are typed once on the Ajustes screen and kept only in the iPad's localStorage. Never commit them.
 - Weather and air quality: Open-Meteo, no key, attribution shown on Hoy.
 

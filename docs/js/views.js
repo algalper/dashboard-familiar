@@ -110,7 +110,13 @@ function leavePill(e, now) {
 function eventRow(now) {
   const evs = upcomingEvents(now).slice(0, EV_ROW);
   if (!evs.length) {
-    return `<section class="evrow empty"><div class="klabel">PRÓXIMOS EVENTOS</div><span>${M.state.cfg.calUrl ? 'Nada en el calendario estos días. Los eventos se añaden en la app Calendario.' : 'Calendario sin conectar: añade el enlace en Ajustes.'}</span></section>`;
+    const c = M.state.cache, err = M.state.status.calError;
+    const msg = !M.state.cfg.calUrl ? 'Calendario sin conectar: añade el enlace en Ajustes.'
+      : err ? `<b>No se pudo leer el calendario.</b> ${esc(err)}`
+      : !c.calAt ? 'Cargando el calendario…'
+      : c.calTotal === 0 ? 'El calendario compartido está vacío (0 eventos). Comprueba en Ajustes que el enlace es el del calendario familiar.'
+      : 'Nada en el calendario en los próximos 15 días. Los eventos se añaden en la app Calendario.';
+    return `<section class="evrow empty${err ? ' err' : ''}"><div class="klabel">PRÓXIMOS EVENTOS</div><span>${msg}</span></section>`;
   }
   const firstTimed = evs.find((e) => !e.allDay);
   const card = (e) => `<div class="evc ${sameDay(e.start, now) || e.start <= now ? 'today' : ''}" style="${pv(e.person)}">

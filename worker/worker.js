@@ -31,19 +31,26 @@ export default {
       return text('Solo se aceptan calendarios públicos de iCloud', 403, cors);
     }
 
-    let upstream;
+    // Si iCloud no contesta en 8 segundos, avisamos en vez de dejar al panel esperando.
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 8000);
+    let upstream, body;
     try {
       upstream = await fetch(target.toString(), {
         redirect: 'follow',
-        headers: { 'User-Agent': 'panel-familiar-calendario/1.0' },
+        signal: ctl.signal,
+        headers: { 'User-Agent': 'panel-familiar-calendario/1.1', Accept: 'text/calendar, */*' },
         cf: { cacheTtl: 120, cacheEverything: true },
       });
-    } catch {
-      return text('No se pudo contactar con iCloud', 502, cors);
+      body = upstream.ok ? await upstream.text() : '';
+    } catch (e) {
+      return text(e?.name === 'AbortError' ? 'iCloud no responde' : 'No se pudo contactar con iCloud', 504, cors);
+    } finally {
+      clearTimeout(timer);
     }
     if (!upstream.ok) return text(`iCloud respondió ${upstream.status}`, upstream.status === 404 ? 404 : 502, cors);
 
-    return new Response(upstream.body, {
+    return new Response(body, {
       status: 200,
       headers: { ...cors, 'Content-Type': 'text/calendar; charset=utf-8', 'Cache-Control': 'no-store' },
     });

@@ -50,7 +50,7 @@ function parseLine(line) {
 
 export function parseICS(text) {
   if (!/BEGIN:VCALENDAR/.test(text)) throw new Error('No parece un calendario');
-  const lines = text.replace(/\r?\n[ \t]/g, '').split(/\r?\n/);
+  const lines = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').replace(/\n[ \t]/g, '').split('\n').map((l) => l.trimEnd());
   const out = [];
   let cur = null, nested = 0;
   for (const raw of lines) {

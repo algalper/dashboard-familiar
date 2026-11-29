@@ -1,7 +1,7 @@
 // Arranque: pinta la pantalla, atiende los toques y refresca los datos solo.
 import * as M from './model.js';
 import * as V from './views.js';
-import { esc, fmtTime, norm, uid } from './util.js';
+import { esc, fmtTime, fmtShortDate, shortDay, norm, uid } from './util.js';
 
 const app = document.getElementById('app');
 const modalRoot = document.getElementById('modal');
@@ -225,8 +225,11 @@ async function testCal() {
   if (!cal && !M.DEMO) { ui.test.cal = '<b class="bad">Pega primero el enlace del calendario.</b>'; return render(); }
   ui.test.cal = 'Probando…'; render();
   try {
-    const n = await M.testCalendar(cal, worker);
-    ui.test.cal = `<b class="ok">✓ Funciona${worker ? ' (con el Worker)' : ' (directo, sin Worker)'}: ${n} eventos en las próximas 2 semanas.</b>`;
+    const r = await M.testCalendar(cal, worker);
+    const via = worker ? 'con el Worker' : 'directo, sin Worker';
+    if (!r.total) ui.test.cal = `<b class="bad">⚠ Conecta (${via}), pero el calendario está vacío: 0 eventos. Comprueba que el enlace sea el del calendario familiar.</b>`;
+    else if (!r.soon) ui.test.cal = `<b class="bad">⚠ Conecta (${via}): ${r.total} eventos en el calendario, pero ninguno en las próximas 2 semanas${r.last ? ` (el último es del ${fmtShortDate(r.last)})` : ''}.</b>`;
+    else ui.test.cal = `<b class="ok">✓ Funciona (${via}): ${r.total} eventos en el calendario, ${r.soon} en las próximas 2 semanas${r.next ? `. Próximo: ${shortDay(r.next)}` : ''}.</b>`;
   } catch (e) { ui.test.cal = `<b class="bad">✗ ${esc(e.message)}</b>`; }
   render();
 }

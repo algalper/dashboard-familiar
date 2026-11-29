@@ -54,21 +54,57 @@ export function todoist(token) {
 }
 
 // ---------- Calendario de iCloud ----------
-export async function fetchCalendar(calUrl, workerUrl) {
-  const url = calUrl.trim().replace(/^webcal:\/\//i, 'https://');
-  const target = workerUrl
-    ? `${workerUrl.trim().replace(/\/+$/, '')}/?url=${encodeURIComponent(url)}`
-    : url;
-  let r;
+// Quita espacios y caracteres invisibles que a veces se cuelan al copiar y pegar en el iPhone.
+export const cleanUrl = (v) => String(v || '').replace(/[\s\u00A0\u200B-\u200D\u2060\uFEFF]+/g, '');
+export const cleanWorker = (v) => cleanUrl(v).replace(/[?#].*$/, '').replace(/\/+$/, '');
+
+// ¿Contesta el Worker por sí solo (sin pedir el calendario)? Sirve para saber dónde se atasca.
+async function workerAlive(worker) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 5000);
   try {
-    r = await fetch(target, { cache: 'no-store' });
-  } catch {
-    throw new Error(workerUrl
-      ? 'No se pudo contactar con el reenviador del calendario (Worker).'
+    const r = await fetch(`${worker}/`, { cache: 'no-store', signal: ctl.signal });
+    return r.ok;
+  } catch { return false; } finally { clearTimeout(timer); }
+}
+
+export async function fetchCalendar(calUrl, workerUrl) {
+  const url = cleanUrl(calUrl).replace(/^webcal:\/\//i, 'https://');
+  const worker = cleanWorker(workerUrl);
+  if (!/^https:\/\//i.test(url)) throw new Error('El enlace del calendario no es válido: debe empezar por webcal:// o https://');
+  if (worker && !/^https:\/\//i.test(worker)) throw new Error('La dirección del Worker no es válida: debe empezar por https://');
+  const target = worker ? `${worker}/?url=${encodeURIComponent(url)}` : url;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 12000);
+  let r, text;
+  try {
+    r = await fetch(target, { cache: 'no-store', signal: ctl.signal });
+    text = await r.text();
+  } catch (e) {
+    if (e?.name === 'AbortError') {
+      if (!worker) throw new Error('El calendario no responde (más de 12 s).');
+      throw new Error(await workerAlive(worker)
+        ? 'El Worker responde, pero iCloud no le devuelve el calendario (más de 12 s). Revisa que el calendario siga siendo público.'
+        : 'El Worker no responde (más de 12 s). Revisa su dirección en Ajustes y que esté publicado en Cloudflare.');
+    }
+    throw new Error(worker
+      ? 'No se pudo contactar con el Worker del calendario. Revisa su dirección y la conexión.'
       : 'Safari no deja leer el calendario directamente. Añade la dirección del Worker en Ajustes.');
+  } finally {
+    clearTimeout(timer);
   }
-  if (!r.ok) throw new Error(`El calendario respondió con un error (${r.status}).`);
-  return parseICS(await r.text());
+  if (!r.ok) {
+    if (r.status === 404) throw new Error('iCloud no encuentra el calendario (404). El enlace público puede haber cambiado.');
+    if (r.status === 504) throw new Error('El Worker responde, pero iCloud no le devuelve el calendario. Prueba otra vez en un rato.');
+    if (r.status === 403) throw new Error('El Worker rechaza el enlace: debe ser un calendario público de iCloud.');
+    throw new Error(`El calendario respondió con un error (${r.status}).`);
+  }
+  if (!/BEGIN:VCALENDAR/.test(text)) {
+    throw new Error(/reenviador/i.test(text)
+      ? 'El Worker no recibió el enlace del calendario. Revisa los dos campos en Ajustes.'
+      : 'La respuesta no es un calendario. Revisa el enlace en Ajustes.');
+  }
+  return parseICS(text);
 }
 
 // ---------- Tiempo y aire (Open-Meteo, Rincón de la Victoria) ----------
