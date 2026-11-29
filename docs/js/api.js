@@ -75,24 +75,18 @@ export async function fetchCalendar(calUrl, workerUrl) {
 const LAT = 36.7177, LON = -4.2802;
 
 export async function fetchWeather() {
-  const q = `latitude=${LAT}&longitude=${LON}&timezone=Europe%2FMadrid&forecast_days=2`
-    + '&current=temperature_2m,weather_code,is_day'
-    + '&hourly=temperature_2m,weather_code,precipitation_probability,is_day'
-    + '&daily=temperature_2m_max,temperature_2m_min';
+  const q = `latitude=${LAT}&longitude=${LON}&timezone=Europe%2FMadrid&forecast_days=7`
+    + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max';
   const [w, a] = await Promise.all([
     fetch(`https://api.open-meteo.com/v1/forecast?${q}`).then((r) => r.ok ? r.json() : Promise.reject(r.status)),
     fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${LAT}&longitude=${LON}&current=european_aqi&timezone=Europe%2FMadrid`)
       .then((r) => r.ok ? r.json() : null).catch(() => null),
   ]);
+  const d = w.daily;
   return {
-    temp: w.current.temperature_2m,
-    code: w.current.weather_code,
-    isDay: !!w.current.is_day,
-    max: w.daily.temperature_2m_max[0],
-    min: w.daily.temperature_2m_min[0],
-    hourly: w.hourly.time.map((t, i) => ({
-      time: t, temp: w.hourly.temperature_2m[i], code: w.hourly.weather_code[i],
-      rain: w.hourly.precipitation_probability?.[i] ?? 0, isDay: !!w.hourly.is_day[i],
+    daily: d.time.map((t, i) => ({
+      date: t, code: d.weather_code[i], max: d.temperature_2m_max[i], min: d.temperature_2m_min[i],
+      rain: d.precipitation_probability_max?.[i] ?? 0,
     })),
     aqi: a?.current?.european_aqi ?? null,
   };

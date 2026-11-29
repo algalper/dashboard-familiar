@@ -29,5 +29,6 @@ export const ICON = {
   rain: s('<path d="M7 15h10a4 4 0 0 0 .4-8 5.5 5.5 0 0 0-10.6 1.2A3.4 3.4 0 0 0 7 15Z" fill="#E6EAF0" stroke="#7D889A"/><path d="M8 18l-1 2.5M12 18l-1 2.5M16 18l-1 2.5" stroke="#3E7CC9"/>'),
   storm: s('<path d="M7 14h10a4 4 0 0 0 .4-8 5.5 5.5 0 0 0-10.6 1.2A3.4 3.4 0 0 0 7 14Z" fill="#DDE1E8" stroke="#6E7889"/><path d="m12.5 14-2 4h3l-2 4" stroke="#E0A020"/>'),
   snow: s('<path d="M7 14h10a4 4 0 0 0 .4-8 5.5 5.5 0 0 0-10.6 1.2A3.4 3.4 0 0 0 7 14Z" fill="#F0F3F7" stroke="#8C95A3"/><path d="M8 18h.01M12 20h.01M16 18h.01" stroke="#7FA6D6" stroke-width="3"/>'),
+  drop: s('<path d="M12 3.5s-5.5 6.2-5.5 10a5.5 5.5 0 0 0 11 0c0-3.8-5.5-10-5.5-10Z" fill="#CFE0F5" stroke="#3E7CC9"/>'),
   fog: s('<path d="M4 9h16M3 13h18M5 17h14" stroke="#8C95A3"/>'),
 };

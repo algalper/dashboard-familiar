@@ -97,12 +97,11 @@ export function demoCalendar() {
 }
 
 export function demoWeather() {
-  const now = new Date();
-  const hourly = [];
-  for (let h = 0; h < 48; h++) {
-    const t = new Date(startOfDay(now).getTime() + h * 3600e3);
-    const hr = t.getHours();
-    hourly.push({ time: `${ymd(t)}T${pad(hr)}:00`, temp: Math.round(14 + 6 * Math.sin(((hr - 8) / 24) * Math.PI * 2)), code: hr > 7 && hr < 18 ? (hr < 13 ? 1 : 2) : 0, rain: 5, isDay: hr > 7 && hr < 18 });
-  }
-  return { temp: 19, code: 2, isDay: true, max: 21, min: 11, hourly, aqi: 24 };
+  const today = startOfDay(new Date());
+  const codes = [2, 1, 0, 3, 61, 80, 1], rain = [10, 5, 0, 30, 80, 60, 15];
+  const daily = codes.map((code, i) => ({
+    date: ymd(new Date(today.getTime() + i * 86400e3 + 12 * 3600e3)), code,
+    max: [21, 22, 23, 19, 16, 17, 20][i], min: [11, 12, 12, 13, 11, 10, 11][i], rain: rain[i],
+  }));
+  return { daily, aqi: 24 };
 }

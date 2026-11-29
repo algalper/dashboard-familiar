@@ -1,7 +1,7 @@
 // Pantallas del panel. Cada función devuelve HTML; main.js lo pinta y gestiona los toques.
 import {
   esc, norm, PEOPLE, PERSON_IDS, DIAS, DIAS_LUNES, LETRAS, MESES, cap, fmtTime, fmtLongDate, fmtShortDate,
-  relDay, inDays, ago, startOfDay, startOfWeek, startOfMonth, addDays, addMonths, sameDay, ymd, weekdayIndex,
+  relDay, inDays, ago, startOfDay, startOfWeek, startOfMonth, addDays, addMonths, sameDay, ymd, parseYmd, weekdayIndex,
 } from './util.js';
 import { ICON } from './icons.js';
 import { FACTS, TONES, weatherInfo, aqiInfo } from './data.js';
@@ -51,28 +51,27 @@ export function banner() {
 // ---------- Hoy ----------
 function weatherBlock() {
   const w = M.state.cache.weather;
-  if (!w) return `<div class="weather empty">${M.state.status.weatherError ? 'Sin datos del tiempo' : 'Cargando el tiempo…'}</div>`;
-  const info = weatherInfo(w.code, w.isDay);
-  const now = new Date();
-  const idx = w.hourly.findIndex((h) => { const t = new Date(h.time); return sameDay(t, now) && t.getHours() === now.getHours(); });
-  const start = idx >= 0 ? idx : w.hourly.findIndex((h) => new Date(h.time) >= now);
-  const hours = w.hourly.slice(Math.max(0, start), Math.max(0, start) + 7);
-  const next12 = w.hourly.slice(Math.max(0, start), Math.max(0, start) + 12);
-  const rainy = next12.find((h) => h.rain >= 50);
-  const rainTxt = rainy ? `Posible lluvia a las ${new Date(rainy.time).getHours()} h.` : 'Sin lluvia a la vista.';
+  if (!w?.daily) return `<div class="weather empty">${M.state.status.weatherError ? 'Sin datos del tiempo' : 'Cargando el tiempo…'}</div>`;
+  const today = startOfDay(new Date());
+  const days = w.daily.filter((d) => parseYmd(d.date) >= today).slice(0, 7);
+  if (!days.length) return `<div class="weather empty">Sin datos del tiempo</div>`;
+  const info = weatherInfo(days[0].code);
+  const wet = days.find((d) => d.rain >= 50);
+  const rainTxt = !wet ? 'Sin lluvia a la vista esta semana.'
+    : wet === days[0] ? 'Hoy es probable que llueva.'
+    : wet === days[1] ? 'Mañana es probable que llueva.'
+    : `Lluvia probable el ${DIAS[parseYmd(wet.date).getDay()]}.`;
   const aq = aqiInfo(w.aqi);
   return `<div class="weather">
-    <div class="w-now">
-      <span class="w-ico">${ICON[info.icon]}</span>
-      <span class="w-temp">${Math.round(w.temp)}°</span>
-      <div class="w-meta">
-        <div class="w-cond">${esc(info.text)}</div>
-        <div class="w-mm">Máx ${Math.round(w.max)}° · Mín ${Math.round(w.min)}°</div>
-        ${aq ? `<div class="w-aq"><i style="background:${aq.color}"></i>Aire ${Math.round(w.aqi)} · ${aq.text}</div>` : ''}
-      </div>
+    <div class="w-head">
+      <span class="w-cond">Hoy · ${esc(info.text)}</span>
+      ${aq ? `<span class="w-aq"><i style="background:${aq.color}"></i>Aire ${Math.round(w.aqi)} · ${aq.text}</span>` : ''}
     </div>
+    <div class="w-days">${days.map((d, i) => {
+      const di = weatherInfo(d.code); const dt = parseYmd(d.date);
+      return `<div class="${i === 0 ? 'today' : ''}"><span>${i === 0 ? 'Hoy' : `${LETRAS[weekdayIndex(dt)]} ${dt.getDate()}`}</span>${ICON[di.icon]}<b>${Math.round(d.max)}°</b><small>${Math.round(d.min)}°</small><em${d.rain >= 50 ? ' class="wet"' : ''}>${ICON.drop}${Math.round(d.rain)}%</em></div>`;
+    }).join('')}</div>
     <div class="w-rain">${rainTxt}</div>
-    <div class="w-hours">${hours.map((h, i) => { const hi = weatherInfo(h.code, h.isDay); return `<div><span>${i === 0 ? 'Ahora' : `${new Date(h.time).getHours()}h`}</span>${ICON[hi.icon]}<b>${Math.round(h.temp)}°</b></div>`; }).join('')}</div>
     <a class="attr" href="https://open-meteo.com/" target="_blank" rel="noopener">Tiempo: Open-Meteo.com</a>
   </div>`;
 }
