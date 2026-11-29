@@ -33,7 +33,11 @@ Todoist REST API (read + write)  ─┐
 iCloud calendar public link (ICS) ─┘    (read only)
 ```
 
-- **Todoist** (free plan, personal API token) holds the lists: projects **"Compra"** (shopping) and **"La Bicholista"** (tasks, Sofía's milestones, errands), shown on the Compra and Tareas pages. The dashboard reads tasks and can create and complete them.
+- **Todoist** (free plan, personal API token) holds three projects:
+  - **"Compra"**: the shopping list, shown on the Compra page.
+  - **"Casa"**: home tasks, shown on the Tareas page.
+  - **"Metas"**: weekly and monthly goals, shown in their own section on the same page as the tasks, kept apart from them.
+- The dashboard reads tasks and can create and complete them.
 - The API token is a secret: never commit it to the repo.
 - **Calendar**: the shared iCloud family calendar, read only through its public share link (ICS feed). The dashboard does not create or edit events; they are added in the Calendar app.
 
