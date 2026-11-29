@@ -196,6 +196,35 @@ export const HABITS = [
 ];
 
 // Códigos del tiempo de Open-Meteo (WMO) → texto e icono.
+// Página Hábitos: consejos cortos para mantener hábitos, uno por día (alternando categorías) y otro con el botón de refrescar.
+export const HABIT_TIPS = [
+  ['Empezar', 'Hazlo muy pequeño', 'Dos minutos bastan para empezar: una flexión, una página. Lo importante es aparecer.'],
+  ['Constancia', 'Nunca falles dos veces', 'Un día malo lo tiene cualquiera. Lo que cuenta es volver al día siguiente.'],
+  ['Entorno', 'Engánchalo a algo que ya haces', '«Después del café, estiro dos minutos.» El hábito de siempre avisa del nuevo.'],
+  ['Motivación', 'Celébralo al momento', 'Un «¡bien!» o marcarlo aquí. Repetimos lo que nos deja buen sabor.'],
+  ['Empezar', 'Qué, cuándo y dónde', '«Leer 10 páginas a las 22:00 en el sofá» se cumple más que «leer más».'],
+  ['Constancia', 'Hacer un poco también cuenta', 'Un paseo corto vale. Mejor la versión mínima que saltárselo.'],
+  ['Entorno', 'Misma hora, mismo sitio', 'Cuanto menos haya que decidir, más fácil es repetirlo.'],
+  ['Motivación', 'Hazlo con alguien', 'En pareja o en familia cuesta más saltárselo, y es más divertido.'],
+  ['Empezar', 'Uno cada vez', 'Mejor un hábito que se queda que cinco que se abandonan en una semana.'],
+  ['Constancia', 'Ten un plan B', 'Si llueve, 10 minutos de ejercicio en casa. Decide antes qué harás si falla el plan.'],
+  ['Entorno', 'Déjalo a la vista', 'Las zapatillas junto a la puerta, el libro sobre la almohada.'],
+  ['Motivación', 'Piensa en quién quieres ser', '«Soy de los que se mueven» empuja más que «tengo que correr».'],
+  ['Empezar', 'Prepáralo la noche antes', 'Deja lista la ropa de deporte o la fiambrera; por la mañana solo queda hacerlo.'],
+  ['Constancia', 'Si cuesta mucho, hazlo más fácil', 'Baja el listón en vez de dejarlo. Ya lo subirás más adelante.'],
+  ['Entorno', 'Quita pasos a lo bueno', 'Agua en la mesa, fruta lavada a mano: que lo bueno sea lo más cómodo.'],
+  ['Motivación', 'Júntalo con algo que te guste', 'Ese pódcast, solo mientras caminas. Así apetece más.'],
+  ['Empezar', 'Empieza por la parte fácil', 'Ponerse las zapatillas ya es medio paseo.'],
+  ['Constancia', 'Repasa la semana el domingo', 'Mira qué salió y qué no, y ajusta sin culparte.'],
+  ['Entorno', 'Ponle pegas a lo que quieres dejar', 'El móvil en otra habitación cuesta más de coger.'],
+  ['Motivación', 'Mira lo que ya llevas', 'Ver los puntos de la semana anima a no dejar huecos.'],
+  ['Empezar', 'No esperes al lunes', 'Cualquier día es bueno para empezar. Hoy también cuenta.'],
+  ['Constancia', 'Con bebé, sé flexible', 'Hay días imposibles. Hacer la versión mínima ya es un éxito.'],
+  ['Entorno', 'Un recordatorio que se vea', 'Una nota en la nevera o este panel en el salón ayudan más que la memoria.'],
+  ['Constancia', 'Dale tiempo', 'Un hábito tarda semanas en salir solo. Al principio cuesta, y es normal.'],
+  ['Motivación', 'Compárate contigo', 'Mira tu semana pasada, no la de los demás.'],
+];
+
 export function weatherInfo(code, isDay = true) {
   const c = Number(code);
   if (c === 0) return { text: isDay ? 'Despejado' : 'Noche despejada', icon: isDay ? 'sun' : 'moon' };

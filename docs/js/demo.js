@@ -1,5 +1,5 @@
 // Modo demo (?demo): datos de ejemplo en memoria, sin Todoist ni calendario reales.
-import { addDays, startOfWeek, startOfDay, ymd, pad } from './util.js';
+import { addDays, startOfWeek, startOfDay, ymd, pad, parseYmd, norm } from './util.js';
 import { parseICS } from './ics.js';
 
 export function demoTodoist() {
@@ -7,7 +7,7 @@ export function demoTodoist() {
   const id = () => String(++n);
   const projects = [
     { id: 'p-compra', name: 'Compra' }, { id: 'p-casa', name: 'Casa' },
-    { id: 'p-metas', name: 'Metas' }, { id: 'p-panel', name: 'Panel' },
+    { id: 'p-metas', name: 'Metas' }, { id: 'p-habitos', name: 'Hábitos' }, { id: 'p-panel', name: 'Panel' },
   ];
   const sections = {
     'p-compra': ['Fruta', 'Verdura', 'Lácteos y huevo', 'Pan y tortillas', 'Despensa', 'Bebidas', 'Limpieza y casa', 'Carne y pollo', 'Salchichonería y quesos']
@@ -52,6 +52,27 @@ export function demoTodoist() {
     if (k % 7 === 5 && k > 8) completed.push({ id: tasks.at(-3).id, content: 'Paseo al aire libre', project_id: 'p-metas', completed_at: new Date(day.getTime() + 11 * 3600e3).toISOString(), labels: ['sofia'] });
   }
   completed.push({ id: tasks.at(-5).id, content: 'Caminar 8.000 pasos', project_id: 'p-metas', completed_at: new Date(Math.max(wk.getTime() + 8 * 3600e3, now.getTime() - 3 * 3600e3)).toISOString(), labels: ['papa'] });
+  // Hábitos: lo hecho cada día de esta semana (0 = lunes) y si ya está hecho hoy.
+  const daily = (k) => ({ date: d(k), string: 'cada día', is_recurring: true });
+  const habit = (content, labels, due, days, today) => {
+    const h = t(content, 'p-habitos', { labels, due });
+    tasks.push(h);
+    for (const k of days) {
+      const at = new Date(addDays(wk, k).getTime() + 10 * 3600e3);
+      if (at < startOfDay(now)) completed.push({ id: h.id, content, project_id: 'p-habitos', labels, completed_at: at.toISOString() });
+    }
+    if (today) completed.push({ id: h.id, content, project_id: 'p-habitos', labels, completed_at: new Date(Math.max(startOfDay(now).getTime() + 60e3, now.getTime() - 3600e3)).toISOString() });
+  };
+  habit('Beber 2 litros de agua', ['papa'], daily(1), [0, 1, 2, 4, 5], true);
+  habit('Correr 3 veces por semana', ['papa'], daily(0), [1, 3], false);
+  habit('Leer 10 páginas', ['papa'], daily(0), [0, 2, 3, 5], false);
+  habit('Estirar 10 minutos', ['mama'], daily(0), [0, 1, 2, 3, 4, 5], false);
+  habit('Yoga 2 veces por semana', ['mama'], daily(1), [1], true);
+  habit('Escribir el diario', ['mama'], { date: d(-1), string: 'cada 3 días', is_recurring: true }, [2], false);
+  habit('Tiempo boca abajo', ['sofia'], daily(0), [0, 1, 2, 3, 4, 5], false);
+  habit('Leer un cuento', ['sofia'], daily(1), [0, 2, 4], true);
+  habit('Cena sin pantallas', [], daily(0), [0, 1, 3, 4], false);
+  habit('Paseo juntos por la playa', [], { date: ymd(addDays(wk, 12)), string: 'cada sábado', is_recurring: true }, [5], false);
   const wait = (v) => new Promise((r) => setTimeout(() => r(structuredClone(v)), 120));
   const find = (tid) => tasks.find((x) => x.id === tid);
   return {
@@ -64,7 +85,13 @@ export function demoTodoist() {
     closeTask: (tid) => {
       const x = find(tid); if (!x) return wait(null);
       completed.push({ id: x.id, content: x.content, project_id: x.project_id, labels: x.labels, completed_at: new Date().toISOString() });
-      if (x.due?.is_recurring) { const nd = addDays(new Date(x.due.date), /mes/.test(x.due.string) ? 30 : 7); x.due = { ...x.due, date: ymd(nd > new Date() ? nd : addDays(startOfWeek(new Date()), 7)) }; } else x.checked = true;
+      if (x.due?.is_recurring) {
+        const s = norm(x.due.string), every = /cada (\d+) dias/.exec(s);
+        const step = every ? Number(every[1]) : /dia/.test(s) ? 1 : /mes/.test(s) ? 30 : 7;
+        let nd = addDays(parseYmd(x.due.date), step);
+        while (nd <= startOfDay(new Date())) nd = addDays(nd, step);
+        x.due = { ...x.due, date: ymd(nd) };
+      } else x.checked = true;
       return wait(null);
     },
     reopenTask: (tid) => { const x = find(tid); if (x) x.checked = false; return wait(null); },

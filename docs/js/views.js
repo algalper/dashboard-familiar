@@ -4,7 +4,7 @@ import {
   relDay, shortDay, inDays, ago, startOfDay, startOfWeek, startOfMonth, addDays, addMonths, sameDay, ymd, parseYmd, weekdayIndex,
 } from './util.js';
 import { ICON } from './icons.js';
-import { FACTS, HABITS, TONES, weatherInfo, aqiInfo } from './data.js';
+import { FACTS, HABITS, HABIT_TIPS, TONES, weatherInfo, aqiInfo } from './data.js';
 import * as M from './model.js';
 
 const pv = (id) => { const p = PEOPLE[id]; return `--pc:${p.color};--pbg:${p.bg};--ptint:${p.tint};--pink:${p.ink};--pline:${p.line};--pon:${p.onColor}`; };
@@ -15,7 +15,7 @@ const pageHead = (title, sub, right = '') => `<header class="phead"><h1>${title}
 
 // ---------- Barra lateral ----------
 export const PAGES = [
-  ['hoy', 'Hoy'], ['semana', 'Semana'], ['metas', 'Metas'], ['tareas', 'Tareas'], ['compra', 'Compra'], ['menu', 'Menú'],
+  ['hoy', 'Hoy'], ['semana', 'Semana'], ['metas', 'Metas'], ['habitos', 'Hábitos'], ['tareas', 'Tareas'], ['compra', 'Compra'], ['menu', 'Menú'],
 ];
 
 export function sidebar(page) {
@@ -144,7 +144,7 @@ function nextTasks(person) {
   return M.casa().filter((t) => t.person === person && t.dueDate).sort((a, b) => (a.dueDate - b.dueDate) || key(a).localeCompare(key(b)));
 }
 
-function personColumn(person, now, ui) {
+function personColumn(person, now, ui, habitsToday) {
   const p = PEOPLE[person];
   const weekly = M.goals(now).filter((g) => g.person === person && g.period === 'semana');
   const done = weekly.filter((g) => g.done).length;
@@ -159,7 +159,7 @@ function personColumn(person, now, ui) {
     return `<button class="item task" data-act="complete" data-id="${esc(t.id)}">${circ(false)}<span>${esc(t.title)}<small${late ? ' class="late"' : ''}>${when}</small></span></button>`;
   };
   return `<div class="pcol" style="${pv(person)}">
-    <div class="phd">${ini(person)}<span>${p.label.toUpperCase()}</span></div>
+    <div class="phd">${ini(person)}<span>${p.label.toUpperCase()}</span>${habitLine(habitsToday.filter((h) => h.person === person), 1)}</div>
     ${goal ? `<button class="goal-row ${goal.done ? 'done' : ''}" data-act="goal" data-id="${esc(goal.id)}">${box(goal.done)}<span>${esc(goal.title)}</span><em>${done}/${weekly.length}</em></button>` : '<div class="goal-row none">Sin meta esta semana</div>'}
     <div class="klabel">PRÓXIMAS</div>
     ${shown.map(row).join('') || '<div class="nada">Nada próximo</div>'}
@@ -167,13 +167,20 @@ function personColumn(person, now, ui) {
   </div>`;
 }
 
+// Hábitos pendientes de hoy en una sola línea (en la cabecera de cada persona): los primeros y "+N" lleva a la página Hábitos.
+function habitLine(list, max = 2, lead = '') {
+  if (!list.length) return '';
+  return `<div class="hline">${lead}${list.slice(0, max).map((h) => `<button class="hchip" data-act="habit" data-id="${esc(h.id)}" style="${pv(h.person)}">${circ(false)}<span>${esc(h.title)}</span></button>`).join('')}${list.length > max ? `<a class="hmore" href="#habitos" data-act="nav" data-page="habitos">+${list.length - max}</a>` : ''}</div>`;
+}
+
 const HABIT_ICON = { Ejercicio: 'run', 'Alimentación': 'apple', Relaciones: 'people', Mentalidad: 'bulb', Salud: 'heart' };
-const CARD_LIST = { fact: FACTS, habit: HABITS };
+const TIP_ICON = { Empezar: 'bulb', Constancia: 'repeat', Entorno: 'pin', 'Motivación': 'heart' };
+const CARD_LIST = { fact: FACTS, habit: HABITS, tip: HABIT_TIPS };
 const dayKey = (now) => `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}`;
 
 // Elección del día. ¿Sabías que…?: por día del año. Hábito: días desde 1970, sin repetir hasta acabar la lista (también al cambiar de año).
 function dailyIndex(kind, now) {
-  if (kind === 'habit') return Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000) % HABITS.length;
+  if (kind === 'habit' || kind === 'tip') return Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000) % CARD_LIST[kind].length;
   const day = Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 86400000);
   return (day + now.getFullYear()) % FACTS.length;
 }
@@ -199,7 +206,7 @@ export function nextCard(ui, kind) {
 }
 
 function card(kind, label, icon, [cat, title, text]) {
-  return `<section class="fact ${kind === 'habit' ? 'habit' : ''}"><div><div class="klabel">${label} · ${esc(cat.toUpperCase())}</div><h3>${esc(title)}</h3><p>${esc(text)}</p></div>
+  return `<section class="fact ${kind !== 'fact' ? 'habit' : ''}"><div><div class="klabel">${label} · ${esc(cat.toUpperCase())}</div><h3>${esc(title)}</h3><p>${esc(text)}</p></div>
     <div class="fact-side"><div class="fact-art">${icon}</div><button class="fact-next" data-act="next-card" data-kind="${kind}" aria-label="Otro">${ICON.refresh}</button></div></section>`;
 }
 
@@ -216,19 +223,27 @@ export function hoy(ui) {
   const now = new Date();
   const goals = M.goals(now).filter((g) => g.period === 'semana');
   const shop = M.shopping();
+  const habits = M.hasHabits() ? M.habits(now) : [];
+  const habitsToday = habits.filter((h) => h.pending);
+  const hPeople = [...PERSON_IDS, ...(habits.some((h) => h.person === 'familia') ? ['familia'] : [])];
+  const habitRings = habits.length ? `<div class="klabel">HÁBITOS · HOY</div><div class="rings">
+        ${hPeople.map((p) => { const mine = habits.filter((h) => h.person === p && (h.pending || h.doneToday)); return ring(p, mine.filter((h) => h.doneToday).length, mine.length); }).join('')}
+      </div>` : '';
+  const famLine = habitLine(habitsToday.filter((h) => h.person === 'familia'), 1, ini('familia', 'sm'));
   return `<section class="page hoy">
     <header class="hoy-top">
       <div class="clock"><div class="time" data-clock>${fmtTime(now)}</div><div class="date">${DIAS[now.getDay()].toUpperCase()} <em>${fmtShortDate(now)}</em></div></div>
       ${weatherBlock()}
-      <div class="goals-strip"><div class="klabel">METAS · ESTA SEMANA</div><div class="rings">
+      <div class="goals-strip ${habitRings ? 'two' : ''}"><div class="klabel">METAS · ESTA SEMANA</div><div class="rings">
         ${PERSON_IDS.map((p) => { const g = goals.filter((x) => x.person === p); return ring(p, g.filter((x) => x.done).length, g.length); }).join('')}
-      </div></div>
+      </div>${habitRings}</div>
     </header>
     ${eventRow(now)}
     <div class="hoy-main">
-      <div class="cols">${PERSON_IDS.map((p) => personColumn(p, now, ui)).join('')}</div>
+      <div class="cols">${PERSON_IDS.map((p) => personColumn(p, now, ui, habitsToday)).join('')}</div>
       <div class="hoy-cards">${factCard(now, ui)}${habitCard(now, ui)}</div>
       <aside class="hoy-side">
+        ${famLine}
         <div class="klabel">${ini('sofia', 'sm')} EVENTOS SOFÍA</div>
         <div class="sevs">${sofiaEvents(now, ui)}</div>
         <a class="shop-tile" href="#compra" data-act="nav" data-page="compra">
@@ -434,6 +449,62 @@ export function metas(ui) {
       </aside>
     </div>
   </section>`;
+}
+
+// ---------- Hábitos ----------
+const habitFreq = (h) => h.kind === 'times' ? `${h.target} ${h.target === 1 ? 'vez' : 'veces'} por semana`
+  : h.kind === 'daily' ? 'Cada día' : (h.due?.string ? cap(h.due.string) : 'Sin fecha');
+
+function habitState(h, now) {
+  if (h.kind === 'times') return [`${Math.min(h.count, h.target)}/${h.target}`, h.count >= h.target ? 'ok' : h.behind ? 'bad' : ''];
+  if (h.kind === 'daily') return [`${h.count}/7`, h.count === 7 ? 'ok' : ''];
+  if (h.doneToday) return ['Hecho hoy', 'ok'];
+  if (h.late) return ['Atrasado', 'bad'];
+  if (h.pending) return ['Toca hoy', ''];
+  return [h.dueDate ? shortDay(h.dueDate, now) : '—', 'soft'];
+}
+
+function habitRow(h, now, ws) {
+  const today = startOfDay(now);
+  const days = LETRAS.map((l, i) => {
+    const d = addDays(ws, i), done = h.dates.has(ymd(d));
+    const miss = h.kind === 'daily' && !done && d < today && d >= h.since;
+    return `<span class="wd ${done ? 'on' : ''} ${miss ? 'miss' : ''} ${sameDay(d, now) ? 'today' : ''}"><small>${l}</small><i></i></span>`;
+  }).join('');
+  const [txt, cls] = habitState(h, now);
+  return `<button class="hab ${h.doneToday ? 'done' : ''} ${h.pending ? 'due' : ''}" data-act="habit" data-id="${esc(h.id)}">
+    <span class="hab-top">${circ(h.doneToday)}<span class="hab-t">${esc(h.title)}<small>${esc(habitFreq(h))}</small></span><b class="hab-n ${cls}">${txt}</b></span>
+    <span class="wds">${days}</span></button>`;
+}
+
+export function habitos(ui) {
+  const now = new Date();
+  const ws = startOfWeek(now);
+  const head = pageHead('Hábitos', 'Toca el hábito cuando lo hagas.');
+  const how = `<section class="hhow"><div class="klabel">CÓMO SE CUENTA</div><ul>
+      <li><b>Cada día:</b> un punto por día. Los días que se escapan salen en rojo.</li>
+      <li><b>Varias veces por semana:</b> escribe «3 veces por semana» en el título.</li>
+      <li><b>Cada pocos días o ciertos días:</b> aparece cuando toca.</li>
+      <li>Se crean en Todoist, proyecto <b>Hábitos</b>, con la etiqueta papa, mama o sofia. Sin etiqueta: Familia.</li>
+    </ul></section>`;
+  const t = HABIT_TIPS[cardIndex('tip', now, ui)];
+  const foot = `<div class="hab-foot">${card('tip', 'PARA MANTENER HÁBITOS', ICON[TIP_ICON[t[0]]] || ICON.habitos, t)}${how}</div>`;
+  if (!M.hasHabits()) {
+    return `<section class="page habitos">${head}<div class="nada big">${M.state.cache.tdAt ? 'No encuentro el proyecto «Hábitos» en Todoist. Créalo con ese nombre y añade tus hábitos como tareas que se repiten.' : 'Cargando…'}</div>${foot}</section>`;
+  }
+  const all = M.habits(now);
+  const people = [...PERSON_IDS, ...(all.some((h) => h.person === 'familia') ? ['familia'] : [])];
+  const cards = people.map((p) => {
+    const mine = all.filter((h) => h.person === p);
+    const today = mine.filter((h) => h.pending || h.doneToday);
+    const doneT = today.filter((h) => h.doneToday).length;
+    mine.sort((a, b) => (b.pending - a.pending) || a.title.localeCompare(b.title, 'es'));
+    return `<div class="hcard" style="${pv(p)}">
+      <div class="phd">${ini(p)}<span>${PEOPLE[p].label.toUpperCase()}</span>${today.length ? `<em class="${doneT === today.length ? 'all' : ''}">HOY ${doneT}/${today.length}</em>` : ''}</div>
+      ${mine.map((h) => habitRow(h, now, ws)).join('') || '<div class="nada">Sin hábitos</div>'}
+    </div>`;
+  }).join('');
+  return `<section class="page habitos">${head}<div class="hcards">${cards}</div>${foot}</section>`;
 }
 
 // ---------- Ajustes ----------
