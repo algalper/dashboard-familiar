@@ -1,7 +1,17 @@
-# Panel familiar
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Panel familiar
 
 Web app for the family iPad (Alfonso = Papá, Alba = Mamá, baby Sofía, born 1 Jun 2026).
-Approved PRD: https://claude.ai/artifact/2rs4hDuzPc1kHpG3RiJhxi — read it before building screens.
+Approved PRD: https://claude.ai/artifact/2rs4hDuzPc1kHpG3RiJhxi — read it before building screens. Where it still describes the Shortcut/Cloudflare sync, this file wins (plan changed on 29 Nov 2026).
+
+No build step: plain HTML, CSS and ES modules in `docs/`, no dependencies.
+
+- Preview locally: `cd docs && python3 -m http.server 8765`, then open `http://localhost:8765/?demo#hoy` (demo mode uses in-memory sample data, no Todoist or calendar needed, and stores under the `panel-demo.` localStorage prefix).
+- No test suite or linter. Check changes by driving the demo with Playwright at iPad landscape size (1180×820, `timezoneId: 'Europe/Madrid'`).
+- When adding or renaming a file in `docs/`, add it to `FILES` in `docs/sw.js` and bump `CACHE`.
 
 ## Fixed decisions (from the PRD)
 
@@ -16,29 +26,37 @@ Approved PRD: https://claude.ai/artifact/2rs4hDuzPc1kHpG3RiJhxi — read it befo
   | Sofía | Sofía | cream pink `#F4D3D6` | `S` |
   | everyone | Familia | warm grey `#8A8580` | none |
   Pale colours are tinted backgrounds with dark text.
-- **Owner = title prefix**: `P:`, `M:`, `S:` or the letter plus a space (`M devolver chaqueta`). No prefix = Familia. The dashboard hides the prefix and shows the colour. Items created from the dashboard get the prefix automatically. Same rule for calendar events.
-- **Apple data**: one shared iCloud family calendar; Reminders lists **"Compra"** (shopping) and **"La Bicholista"** (tasks, Sofía's milestones, errands). Events and tasks can be created from the dashboard.
+- **Owner = title prefix**: `P:`, `M:`, `S:` or the letter plus a space (`M devolver chaqueta`). No prefix = Familia. The dashboard hides the prefix and shows the colour. Tasks created from the dashboard get the prefix automatically. Calendar event titles are read with the same rule.
 - **V1 screens** (left sidebar, as in the reel screenshots IMG_7175–IMG_7191): Hoy (home, with weather and air quality for Rincón de la Victoria via Open-Meteo), Semana, Compra, Menú (typed by hand, no Thermomix/Cookidoo), Tareas, Metas. Out: sleep/baby logs, Sunday shopping message, washer alert.
 
-## Sync architecture
-
-Reminders cannot be reached by CalDAV (since iOS 13) and Apple has no web API for them, so:
+## Data sources
 
 ```
-iPad / iPhone Shortcut "Sincronizar panel"  <-->  Cloudflare Worker + KV ("buzón")  <-->  dashboard on GitHub Pages
+Todoist REST API (read + write)  ─┐
+                                   ├─>  dashboard on GitHub Pages (static)
+iCloud calendar public link (ICS) ─┘    (read only)
 ```
 
-- Only the Shortcut touches Apple data. The Worker never sees an Apple password.
-- The Shortcut: fetches `/api/pendientes`, applies them in Reminders, then uploads a plain-text snapshot to `/api/foto?hasta=N` (clears actions up to id N).
-- The dashboard reads `/api/estado` and writes taps to `/api/accion`. Every request carries `?clave=` (family key, a Worker secret `CLAVE`; never commit it).
-- Reminders are matched by list + title (+ due date later); Shortcuts has no stable reminder id.
-- Conflict rule: Reminders wins.
-- Actualizar button runs the Shortcut through `shortcuts://x-callback-url/run-shortcut?name=Sincronizar%20panel&x-success=…`.
+- **Todoist** (free plan, personal API token, API v1 called straight from Safari) holds four projects:
+  - **"Compra"**: the shopping list, shown on the Compra page.
+  - **"Casa"**: home tasks, shown on the Tareas page.
+  - **"Metas"**: weekly and monthly goals (sections "Semana" and "Mes"), each a repeating task, shown beside the tasks and on the Metas page.
+  - **"Panel"** (private): one task "Copia del panel (no borrar)" whose description holds a JSON backup of goal history, menu and product buttons.
+- Owner of a task: Todoist label `papa` / `mama` / `sofia`, or the title prefix. Tasks created on the dashboard get both.
+- A goal counts as done for the period if the goal log has a completion in it (logged on tap, or read from Todoist's completed tasks), or if Todoist already moved its due date past the period. Goals created on the dashboard use `cada semana` / `cada mes`.
+- The dashboard reads tasks and can create and complete them.
+- The API token is a secret: never commit it to the repo.
+- **Calendar**: the shared iCloud family calendar, read only through its public share link (ICS feed). The dashboard does not create or edit events; they are added in the Calendar app.
+- iCloud sends no CORS headers, so Safari reads the feed through `worker/worker.js`, a Cloudflare Worker (free plan, approved by Alfonso on 29 Nov 2026) that only forwards `https://*.icloud.com/published/…` files and stores nothing. The iPad keeps the calendar link; the Worker holds no secrets.
+- The token, calendar link and Worker address are typed once on the Ajustes screen and kept only in the iPad's localStorage. Never commit them.
+- Weather and air quality: Open-Meteo, no key, attribution shown on Hoy.
 
 ## Repo layout
 
-- `worker/worker.js` — Cloudflare Worker (pasted into the Cloudflare dashboard editor; KV binding `PANEL`, secret `CLAVE`).
-- `docs/` — static site served by GitHub Pages (main branch, `/docs`). Currently the sync test page.
+- `docs/` — static site served by GitHub Pages (main branch, `/docs`).
+  - `js/main.js` start-up, taps and refresh timers; `js/model.js` state, Todoist sync, offline outbox, goals, Panel backup; `js/views.js` the screens; `js/api.js` Todoist, calendar and Open-Meteo calls; `js/ics.js` ICS parser with repeating events; `js/util.js` dates in Spanish, people and colours; `js/data.js` product buttons, daily facts, weather texts; `js/demo.js` demo data.
+  - `sw.js` caches the app for instant, offline start.
+- `worker/worker.js` — the calendar forwarder, pasted into the Cloudflare dashboard editor.
 
 ## Working with Alfonso
 
