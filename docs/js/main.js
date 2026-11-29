@@ -1,7 +1,7 @@
 // Arranque: pinta la pantalla, atiende los toques y refresca los datos solo.
 import * as M from './model.js';
 import * as V from './views.js';
-import { esc, fmtTime, fmtShortDate, shortDay, norm, uid } from './util.js';
+import { esc, fmtTime, fmtShortDate, shortDay, norm, uid, PEOPLE } from './util.js';
 
 const app = document.getElementById('app');
 const modalRoot = document.getElementById('modal');
@@ -58,6 +58,29 @@ function safely(fn) {
 
 const findGoal = (id) => M.goals().find((g) => g.id === id);
 const findTask = (id) => M.liveTasks().find((t) => t.id === id);
+const findHabit = (id) => M.habits().find((h) => h.id === id);
+
+// Celebración discreta: unos puntos de color que saltan desde lo que se ha tocado. Sin sonido.
+const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+function confetti(el, color, big = false) {
+  if (calm || !el) return;
+  const r = el.getBoundingClientRect();
+  const box = document.createElement('div');
+  box.className = 'confetti';
+  box.style.left = `${r.left + Math.min(40, r.width / 2)}px`;
+  box.style.top = `${r.top + r.height / 2}px`;
+  const colors = [color, '#2F8A4C', '#D99A1E', '#F4D3D6', '#1F3A68'];
+  const n = big ? 28 : 14;
+  for (let i = 0; i < n; i++) {
+    const a = (Math.PI * 2 * i) / n + Math.random() * 0.5;
+    const d = (big ? 70 : 40) + Math.random() * (big ? 90 : 40);
+    const p = document.createElement('i');
+    p.style.cssText = `--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d - 30}px;background:${colors[i % colors.length]};animation-delay:${Math.random() * 60}ms`;
+    box.appendChild(p);
+  }
+  document.body.appendChild(box);
+  setTimeout(() => box.remove(), 1100);
+}
 
 // ---------- Toques ----------
 document.addEventListener('click', (ev) => {
@@ -82,6 +105,23 @@ document.addEventListener('click', (ev) => {
       if (g.done) { toast(g.period === 'mes' ? 'Ya cumplida este mes' : 'Ya cumplida esta semana'); break; }
       if (String(id).startsWith('tmp-')) { toast('Un momento, se está guardando…'); break; }
       safely(() => { M.completeTask(g); toast('¡Meta cumplida! 🎉'); });
+      break;
+    }
+    case 'habit': {
+      const h = findHabit(id);
+      if (!h) break;
+      if (h.doneToday) { toast('Ya hecho hoy ✓'); break; }
+      if (String(id).startsWith('tmp-')) { toast('Un momento, se está guardando…'); break; }
+      const color = PEOPLE[h.person].line;
+      el.classList.add('ticking');
+      // ¿Con este toque se llega al objetivo de la semana, o se acaban los hábitos de hoy de esa persona?
+      const week = h.kind === 'times' ? h.count + 1 === h.target : h.kind === 'daily' && h.count + 1 === 7;
+      const dayDone = M.habits().filter((x) => x.person === h.person && x.pending).length === 1;
+      confetti(el, color, week || dayDone);
+      setTimeout(() => safely(() => {
+        M.completeTask(h);
+        toast(week ? '¡Objetivo de la semana cumplido! 🎉' : dayDone ? `¡${PEOPLE[h.person].label}: hábitos de hoy hechos! 🎉` : '¡Hábito hecho! ✓');
+      }), 220);
       break;
     }
     case 'next-card': V.nextCard(ui, el.dataset.kind); render(); break;

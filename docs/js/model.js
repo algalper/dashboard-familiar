@@ -1,6 +1,6 @@
 // Estado de la app, sincronización con Todoist y calendario, y cola de cambios pendientes.
 import {
-  norm, uid, ymd, parseYmd, addDays, startOfDay, startOfWeek, startOfMonth, addMonths,
+  norm, uid, ymd, parseYmd, addDays, startOfDay, startOfWeek, startOfMonth, addMonths, weekdayIndex, cap,
   ownerOf, eventOwnerOf, cleanTitle, personLabelName, PEOPLE,
 } from './util.js';
 import { todoist, fetchCalendar, fetchWeather, cleanUrl, cleanWorker } from './api.js';
@@ -22,10 +22,11 @@ function store(name, value) {
 export const state = {
   cfg: load('cfg', { token: '', calUrl: '', workerUrl: '', leaveMin: 15 }),
   cache: load('cache', { projects: {}, sections: {}, tasks: [], completed: [], tdAt: 0, calRaw: [], calAt: 0, weather: null, weatherAt: 0 }),
-  local: load('local', { goalLog: [], menu: { dishes: [], recent: [] }, products: null, done: [], savedAt: 0, panelTaskId: null }),
+  local: load('local', { goalLog: [], habitLog: [], menu: { dishes: [], recent: [] }, products: null, done: [], savedAt: 0, panelTaskId: null }),
   outbox: load('outbox', []),
   status: { tdError: '', calError: '', weatherError: '', syncing: false },
 };
+state.local.habitLog ||= [];
 if (DEMO && !state.cfg.token) state.cfg = { token: 'demo', calUrl: 'demo', workerUrl: '', leaveMin: 15 };
 if (DEMO && !state.local.menu.dishes.length && !state.local.savedAt) {
   state.local.menu.dishes = [
@@ -121,6 +122,47 @@ export function goalLogFor(person, from, to) {
   return state.local.goalLog.filter((l) => l.person === person && l.date >= a && l.date < b);
 }
 
+// ---------- Hábitos ----------
+// Tres tipos, sin esquemas nuevos: lo dice Todoist (fecha que se repite) o el título.
+//  · "N veces por semana" en el título: se cuenta 1/3, 2/3, 3/3 (como mucho una vez al día).
+//  · Fecha "cada día": un punto por día; los días que se escapan cuentan como fallados.
+//  · Cualquier otra repetición (cada 3 días, cada lunes…): toca cuando Todoist dice que toca (hecho, toca hoy o atrasado).
+const TIMES_RE = /(?:^|[^a-z0-9])(\d)\s*(?:x|veces|dias|\/)\s*(?:(?:por|a la|al|cada)\s*)?semana(?![a-z])/;
+const TIMES_STRIP = /\s*[-·,(]?\s*\d\s*(?:x|veces|d[ií]as|\/)\s*(?:(?:por|a la|al|cada)\s*)?semana(?![a-záéíóú])\)?/i;
+const DAILY_RE = /(^|[^a-z])(cada dia|todos los dias|a diario|diariamente|every ?day|daily)([^a-z]|$)/;
+export const isDailyDue = (s) => { const n = norm(s); return DAILY_RE.test(n) && !/laborable|habil|work|weekday/.test(n); };
+
+export const hasHabits = () => !!P().habitos;
+
+export function habits(now = new Date()) {
+  const today = startOfDay(now), todayKey = ymd(now), ws = startOfWeek(now);
+  const from = ymd(ws), to = ymd(addDays(ws, 7));
+  const daysLeft = 7 - weekdayIndex(now); // hoy incluido
+  return inProject('habitos').map((t) => {
+    const m = TIMES_RE.exec(norm(t.content));
+    const target = m ? Math.max(1, Math.min(7, Number(m[1]))) : null;
+    const kind = target ? 'times' : isDailyDue(t.due?.string) ? 'daily' : 'other';
+    const dates = new Set(state.local.habitLog.filter((l) => l.taskId === t.id && l.date >= from && l.date < to).map((l) => l.date));
+    const doneToday = dates.has(todayKey);
+    const count = dates.size;
+    let pending;
+    if (kind === 'daily') pending = !doneToday;
+    else if (kind === 'times') pending = !doneToday && count < target;
+    else pending = !doneToday && !!t.dueDate && t.dueDate <= today;
+    const late = kind === 'other' && pending && t.dueDate < today;
+    const behind = kind === 'times' && target - count > daysLeft - (doneToday ? 1 : 0);
+    const since = t.added_at ? startOfDay(new Date(t.added_at)) : ws;
+    const title = target ? (cap(t.title.replace(TIMES_STRIP, '').trim()) || t.title) : t.title;
+    return { ...t, title, kind, target, dates, count, doneToday, pending, late, behind, since };
+  });
+}
+
+function logHabit(taskId, date) {
+  if (state.local.habitLog.some((l) => l.taskId === taskId && l.date === date)) return false;
+  state.local.habitLog.push({ taskId, date });
+  return true;
+}
+
 let evMemo = { key: '', raw: null };
 function hydratedRaw() {
   if (evMemo.raw && evMemo.key === state.cache.calAt) return evMemo.raw;
@@ -171,6 +213,7 @@ export async function processOutbox() {
             for (const o of state.outbox) if (o.taskId === op.tempId) o.taskId = real.id;
             for (const d of state.local.done) if (d.id === op.tempId) d.id = real.id;
             for (const l of state.local.goalLog) if (l.taskId === op.tempId) l.taskId = real.id;
+            for (const l of state.local.habitLog) if (l.taskId === op.tempId) l.taskId = real.id;
           }
           saveCache();
         }
@@ -200,6 +243,7 @@ export function completeTask(task) {
     const g = { ...raw, period: goalPeriod(raw) };
     logGoal(g.id, ownerOf(raw.content, raw.labels), ymd(new Date()), cleanTitle(raw.content), g.period);
   }
+  if (raw.project_id === P().habitos) logHabit(raw.id, ymd(new Date()));
   saveCache();
   saveLocal({ backup: raw.project_id === P().metas });
   enqueue({ type: 'close', taskId: raw.id });
@@ -317,10 +361,10 @@ export async function refreshTodoist() {
   await processOutbox();
   try {
     const now = new Date();
-    if (!state.cache.projectsAt || now - state.cache.projectsAt > 3600e3 || !P().casa) {
+    if (!state.cache.projectsAt || now - state.cache.projectsAt > 3600e3 || !P().casa || !('habitos' in P())) {
       const ps = await c.projects();
       const byName = (n) => ps.find((p) => norm(p.name) === n)?.id || null;
-      state.cache.projects = { compra: byName('compra'), casa: byName('casa'), metas: byName('metas'), panel: byName('panel') };
+      state.cache.projects = { compra: byName('compra'), casa: byName('casa'), metas: byName('metas'), habitos: byName('habitos'), panel: byName('panel') };
       const sections = {};
       for (const k of ['compra', 'metas']) if (state.cache.projects[k]) sections[state.cache.projects[k]] = await c.sections(state.cache.projects[k]);
       state.cache.sections = sections;
@@ -343,6 +387,7 @@ export async function refreshTodoist() {
           const period = live ? goalPeriod(live) : (/mes/.test(norm(it.due?.string)) ? 'mes' : 'semana');
           changed = logGoal(tid, ownerOf(it.content, it.labels), ymd(new Date(it.completed_at)), cleanTitle(it.content), period) || changed;
         }
+        if (it.project_id === P().habitos && it.completed_at) logHabit(tid, ymd(new Date(it.completed_at)));
       }
       state.cache.completed = items.filter((it) => it.project_id === P().casa || it.project_id === P().compra)
         .map((it) => ({ id: it.task_id || it.id, content: it.content, project_id: it.project_id, labels: it.labels || [], completed_at: it.completed_at }));
@@ -361,6 +406,14 @@ export async function refreshTodoist() {
       }
     }
     if (inferred) saveLocal();
+
+    // Hábitos: solo hace falta esta semana y la anterior. Si un hábito diario ya pasó a mañana, se hizo hoy (desde el iPhone).
+    const keepH = ymd(addDays(startOfWeek(now), -7)), tomorrow = ymd(addDays(now, 1));
+    state.local.habitLog = state.local.habitLog.filter((l) => l.date >= keepH);
+    for (const t of state.cache.tasks) {
+      if (t.project_id === P().habitos && t.due?.date === tomorrow && isDailyDue(t.due.string) && !(t.added_at && new Date(t.added_at) >= startOfDay(now))) logHabit(t.id, ymd(now));
+    }
+    saveLocal({ backup: false });
     state.cache.tdAt = Date.now();
     state.status.tdError = '';
     saveCache();
@@ -413,7 +466,7 @@ export async function testTodoist(token) {
   const c = DEMO ? demoTodoist() : todoist(token);
   const ps = await c.projects();
   const names = ps.map((p) => norm(p.name));
-  return ['Compra', 'Casa', 'Metas', 'Panel'].map((n) => ({ name: n, ok: names.includes(norm(n)) }));
+  return ['Compra', 'Casa', 'Metas', 'Hábitos', 'Panel'].map((n) => ({ name: n, ok: names.includes(norm(n)) }));
 }
 export async function testCalendar(calUrl, workerUrl) {
   const raw = DEMO ? demoCalendar() : await fetchCalendar(calUrl, workerUrl);
