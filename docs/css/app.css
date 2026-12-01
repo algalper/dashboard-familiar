@@ -130,19 +130,22 @@ h1, h2, h3 { font-family: var(--display); font-weight: 600; letter-spacing: -.01
 .evpill svg { font-size: 14px; }
 
 .hoy-main { display: grid; grid-template-columns: minmax(0, 2.6fr) minmax(260px, 1fr); gap: 14px 20px; }
-.cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.pcol { display: flex; flex-direction: column; gap: 5px; min-width: 0; position: relative; isolation: isolate; }
-/* Fondo suave del color de cada persona detrás de toda la columna; va por fuera del flujo para no mover nada. */
-.pcol::before { content: ''; position: absolute; z-index: -1; inset: 0 -5px -8px; background: var(--ptint); border-top: 4px solid var(--pline); border-radius: 4px 4px 12px 12px; }
-.pcol .phd { border-top: 0; padding-top: 14px; }
+.cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 16px; }
+/* Cada columna ocupa las filas compartidas (cabecera, tareas, metas, hábitos): así Metas y Hábitos empiezan a la misma altura en las tres. */
+.pcol { display: grid; grid-row: span 3; grid-template-rows: subgrid; gap: 6px; min-width: 0; }
+.pcol.four { grid-row: span 4; }
+.pcol .phd { border-top: 4px solid var(--pline); padding: 10px 2px 0; }
+/* Un recuadro por bloque, con el tono suave de la persona, pegados entre sí. */
+.pblk { display: flex; flex-direction: column; gap: 5px; min-width: 0; background: var(--ptint); border: 1px solid var(--line); border-radius: 12px; padding: 6px 8px 8px; }
 .pcol .klabel { margin-top: 4px; display: flex; align-items: center; gap: 6px; }
 .pcol .nada.sm { font-size: 14px; padding: 2px 0 4px; }
-.p1 { font-style: normal; font-size: 11px; letter-spacing: 0; color: #fff; background: var(--red); border-radius: 5px; padding: 1px 5px; }
+.p1 { font-style: normal; font-size: 11px; letter-spacing: 0; color: var(--pon); background: var(--pline); border-radius: 5px; padding: 1px 5px; }
 /* Filas compactas de una línea (P1, metas, hábitos): más pequeñas, con 44 px para el dedo. */
 .item.mini { display: flex; gap: 8px; align-items: center; min-height: 44px; padding: 6px 10px; font-size: 15px; border-radius: 10px; }
 .item.mini > span:not(.circ):not(.box) { flex: 1; min-width: 0; }
 .item.mini em { flex: none; font-style: normal; font-size: 12px; color: var(--muted); }
-.item.task.p1t { border-left: 4px solid var(--red); }
+/* P1 en el color de cada persona, un poco más intenso que sus tarjetas normales. */
+.item.task.p1t { background: var(--pbg); color: var(--pink); border-color: var(--pline); border-left: 4px solid var(--pline); }
 .item.mini.task small { display: inline-block; white-space: nowrap; }
 .item.mini.task small svg { font-size: 11px; margin-right: 2px; vertical-align: -1px; }
 .item.goal { background: var(--pbg); color: var(--pink); }
