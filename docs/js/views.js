@@ -4,7 +4,7 @@ import {
   relDay, shortDay, inDays, ago, startOfDay, startOfWeek, startOfMonth, addDays, addMonths, sameDay, ymd, parseYmd, weekdayIndex,
 } from './util.js';
 import { ICON } from './icons.js';
-import { FACTS, HABITS, HABIT_TIPS, TONES, weatherInfo, aqiInfo } from './data.js';
+import { HABIT_TIPS, TONES, weatherInfo, aqiInfo } from './data.js';
 import * as M from './model.js';
 
 const pv = (id) => { const p = PEOPLE[id]; return `--pc:${p.color};--pbg:${p.bg};--ptint:${p.tint};--pink:${p.ink};--pline:${p.line};--pon:${p.onColor}`; };
@@ -136,67 +136,66 @@ function sofiaEvents(now, ui) {
     + (evs.length > SOFIA_MAX ? `<button class="more" data-act="expand" data-person="sofiaEv">${open ? 'Ver menos' : `+${evs.length - SOFIA_MAX} más`}</button>` : '');
 }
 
-const NEXT_MAX = 5;
+const COL_MAX = 3;
+const isP1 = (t) => t.priority === 4; // En la API de Todoist, priority 4 = P1.
+const taskKey = (t) => t.due?.datetime || t.due?.date || '';
+const byDue = (a, b) => (!a.dueDate - !b.dueDate) || ((a.dueDate || 0) - (b.dueDate || 0)) || taskKey(a).localeCompare(taskKey(b));
 
-// Tareas de la persona con fecha, de la más temprana a la más lejana (incluye atrasadas y de hoy).
-function nextTasks(person) {
-  const key = (t) => t.due?.datetime || t.due?.date || '';
-  return M.casa().filter((t) => t.person === person && t.dueDate).sort((a, b) => (a.dueDate - b.dueDate) || key(a).localeCompare(key(b)));
+// Tareas P1 de la persona (con o sin fecha): las fechadas primero, de la más temprana a la más lejana.
+const p1Tasks = (person) => M.casa().filter((t) => t.person === person && isP1(t)).sort(byDue);
+// Próximas: las demás tareas con fecha (incluye atrasadas y de hoy). Las P1 ya salen arriba.
+const nextTasks = (person) => M.casa().filter((t) => t.person === person && t.dueDate && !isP1(t)).sort(byDue);
+
+// Un bloque de la columna: título, las 3 primeras y "+N más" para desplegar el resto.
+function colBlock(key, label, items, rowFn, ui, empty) {
+  const open = ui.expanded?.[key];
+  const shown = open ? items : items.slice(0, COL_MAX);
+  return `<div class="klabel">${label}</div>
+    ${shown.map(rowFn).join('') || `<div class="nada sm">${empty}</div>`}
+    ${items.length > COL_MAX ? `<button class="more" data-act="expand" data-person="${key}">${open ? 'Ver menos' : `+${items.length - COL_MAX} más`}</button>` : ''}`;
 }
 
-function personColumn(person, now, ui, habitsToday) {
+function personColumn(person, now, ui, habits) {
   const p = PEOPLE[person];
-  const weekly = M.goals(now).filter((g) => g.person === person && g.period === 'semana');
-  const done = weekly.filter((g) => g.done).length;
-  const goal = weekly.find((g) => !g.done) || weekly[0];
-  const items = nextTasks(person);
-  const open = ui.expanded?.[person];
-  const shown = open ? items : items.slice(0, NEXT_MAX);
-  const row = (t) => {
-    const late = t.dueDate < startOfDay(now);
-    const time = t.due?.datetime ? ` · ${fmtTime(new Date(t.due.datetime))}` : '';
-    const when = late ? `Atrasada · ${shortDay(t.dueDate, now)}` : `${shortDay(t.dueDate, now)}${time}`;
-    return `<button class="item task" data-act="complete" data-id="${esc(t.id)}">${circ(false)}<span>${esc(t.title)}<small${late ? ' class="late"' : ''}>${when}</small></span></button>`;
-  };
+  const task = (cls) => (t) => `<button class="item mini task ${cls}" data-act="complete" data-id="${esc(t.id)}">${circ(false)}<span>${esc(t.title)} ${taskWhen(t, now)}</span></button>`;
+  const goals = M.goals(now).filter((g) => g.person === person)
+    .sort((a, b) => (a.done - b.done) || ((a.period === 'mes') - (b.period === 'mes')));
+  const goalRow = (g) => `<button class="item mini goal ${g.done ? 'done' : ''}" data-act="goal" data-id="${esc(g.id)}">${box(g.done)}<span>${esc(g.title)}</span><em>${g.period === 'mes' ? 'Mes' : 'Semana'}</em></button>`;
+  const mine = habits.filter((h) => h.person === person && (h.pending || h.doneToday)).sort((a, b) => b.pending - a.pending);
+  const habitRow = (h) => `<button class="item mini hab-mini ${h.doneToday ? 'done' : ''}" data-act="habit" data-id="${esc(h.id)}">${circ(h.doneToday)}<span>${esc(h.title)}</span>${h.kind === 'times' ? `<em>${Math.min(h.count, h.target)}/${h.target}</em>` : ''}</button>`;
   return `<div class="pcol" style="${pv(person)}">
-    <div class="phd">${ini(person)}<span>${p.label.toUpperCase()}</span>${habitLine(habitsToday.filter((h) => h.person === person), 1)}</div>
-    ${goal ? `<button class="goal-row ${goal.done ? 'done' : ''}" data-act="goal" data-id="${esc(goal.id)}">${box(goal.done)}<span>${esc(goal.title)}</span><em>${done}/${weekly.length}</em></button>` : '<div class="goal-row none">Sin meta esta semana</div>'}
-    <div class="klabel">PRÓXIMAS</div>
-    ${shown.map(row).join('') || '<div class="nada">Nada próximo</div>'}
-    ${items.length > NEXT_MAX ? `<button class="more" data-act="expand" data-person="${person}">${open ? 'Ver menos' : `+${items.length - NEXT_MAX} más`}</button>` : ''}
+    <div class="phd">${ini(person)}<span>${p.label.toUpperCase()}</span></div>
+    ${colBlock(`${person}-p1`, '<i class="p1">P1</i> PRIORIDAD', p1Tasks(person), task('mini p1t'), ui, 'Sin tareas P1')}
+    ${colBlock(`${person}-next`, 'PRÓXIMAS', nextTasks(person), task(''), ui, 'Nada próximo')}
+    ${colBlock(`${person}-goals`, 'METAS', goals, goalRow, ui, 'Sin metas')}
+    ${M.hasHabits() ? colBlock(`${person}-habits`, 'HÁBITOS · HOY', mine, habitRow, ui, 'Nada para hoy') : ''}
   </div>`;
 }
 
-// Hábitos pendientes de hoy en una sola línea (en la cabecera de cada persona): los primeros y "+N" lleva a la página Hábitos.
+// Hábitos de familia pendientes hoy, en una sola línea en la columna derecha: el primero y "+N" lleva a la página Hábitos.
 function habitLine(list, max = 2, lead = '') {
   if (!list.length) return '';
   return `<div class="hline">${lead}${list.slice(0, max).map((h) => `<button class="hchip" data-act="habit" data-id="${esc(h.id)}" style="${pv(h.person)}">${circ(false)}<span>${esc(h.title)}</span></button>`).join('')}${list.length > max ? `<a class="hmore" href="#habitos" data-act="nav" data-page="habitos">+${list.length - max}</a>` : ''}</div>`;
 }
 
-const HABIT_ICON = { Ejercicio: 'run', 'Alimentación': 'apple', Relaciones: 'people', Mentalidad: 'bulb', Salud: 'heart' };
 const TIP_ICON = { Empezar: 'bulb', Constancia: 'repeat', Entorno: 'pin', 'Motivación': 'heart' };
-const CARD_LIST = { fact: FACTS, habit: HABITS, tip: HABIT_TIPS };
 const dayKey = (now) => `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}`;
 
-// Elección del día. ¿Sabías que…?: por día del año. Hábito: días desde 1970, sin repetir hasta acabar la lista (también al cambiar de año).
-function dailyIndex(kind, now) {
-  if (kind === 'habit' || kind === 'tip') return Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000) % CARD_LIST[kind].length;
-  const day = Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 86400000);
-  return (day + now.getFullYear()) % FACTS.length;
-}
+// Consejo del día de la página Hábitos: días desde 1970, sin repetir hasta acabar la lista (también al cambiar de año).
+const dailyIndex = (now) => Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000) % HABIT_TIPS.length;
 
 // Lo que se ve: el del día, o el que se haya pedido con el botón de refrescar (solo hasta recargar la app o cambiar de día).
 function cardIndex(kind, now, ui) {
   const s = ui.cards?.[kind];
-  return s && s.day === dayKey(now) ? s.idx : dailyIndex(kind, now);
+  return s && s.day === dayKey(now) ? s.idx : dailyIndex(now);
 }
 
 // Botón de refrescar: otro al azar, sin repetir hasta haber visto toda la lista.
 export function nextCard(ui, kind) {
-  const now = new Date(), day = dayKey(now), len = CARD_LIST[kind].length;
+  const now = new Date(), day = dayKey(now), len = HABIT_TIPS.length;
   ui.cards ||= {};
   let s = ui.cards[kind];
-  if (!s || s.day !== day) s = ui.cards[kind] = { day, idx: dailyIndex(kind, now), seen: [] };
+  if (!s || s.day !== day) s = ui.cards[kind] = { day, idx: dailyIndex(now), seen: [] };
   if (!s.seen.includes(s.idx)) s.seen.push(s.idx);
   if (s.seen.length >= len) s.seen = [s.idx];
   const left = [];
@@ -206,17 +205,8 @@ export function nextCard(ui, kind) {
 }
 
 function card(kind, label, icon, [cat, title, text]) {
-  return `<section class="fact ${kind !== 'fact' ? 'habit' : ''}"><div><div class="klabel">${label} · ${esc(cat.toUpperCase())}</div><h3>${esc(title)}</h3><p>${esc(text)}</p></div>
+  return `<section class="fact habit"><div><div class="klabel">${label} · ${esc(cat.toUpperCase())}</div><h3>${esc(title)}</h3><p>${esc(text)}</p></div>
     <div class="fact-side"><div class="fact-art">${icon}</div><button class="fact-next" data-act="next-card" data-kind="${kind}" aria-label="Otro">${ICON.refresh}</button></div></section>`;
-}
-
-function habitCard(now, ui) {
-  const h = HABITS[cardIndex('habit', now, ui)];
-  return card('habit', 'HÁBITO DEL DÍA', ICON[HABIT_ICON[h[0]]] || ICON.heart, h);
-}
-
-function factCard(now, ui) {
-  return card('fact', '¿SABÍAS QUE…?', ICON.sparkle, FACTS[cardIndex('fact', now, ui)]);
 }
 
 export function hoy(ui) {
@@ -240,8 +230,7 @@ export function hoy(ui) {
     </header>
     ${eventRow(now)}
     <div class="hoy-main">
-      <div class="cols">${PERSON_IDS.map((p) => personColumn(p, now, ui, habitsToday)).join('')}</div>
-      <div class="hoy-cards">${factCard(now, ui)}${habitCard(now, ui)}</div>
+      <div class="cols">${PERSON_IDS.map((p) => personColumn(p, now, ui, habits)).join('')}</div>
       <aside class="hoy-side">
         ${famLine}
         <div class="klabel">${ini('sofia', 'sm')} EVENTOS SOFÍA</div>
@@ -355,7 +344,7 @@ function taskWhen(t, now) {
 }
 
 function taskCard(t, now) {
-  return `<button class="tcard ${t._pending ? 'pending' : ''}" data-act="complete" data-id="${esc(t.id)}">${circ(false)}<span>${esc(t.title)}${taskWhen(t, now)}</span></button>`;
+  return `<button class="tcard ${t._pending ? 'pending' : ''}" data-act="complete" data-id="${esc(t.id)}">${circ(false)}<span>${esc(t.title)} ${taskWhen(t, now)}</span></button>`;
 }
 
 export function tareas() {
