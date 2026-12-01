@@ -1,6 +1,6 @@
 // Guarda la app para que abra al instante y funcione sin internet.
 // Primero intenta la red (para recibir mejoras) y si falla usa la copia guardada.
-const CACHE = 'panel-v14';
+const CACHE = 'panel-v15';
 const FILES = [
   './', './index.html', './css/app.css', './manifest.webmanifest', './icon.svg', './apple-touch-icon.png', './icon-192.png', './icon-512.png',
   './js/main.js', './js/model.js', './js/views.js', './js/api.js', './js/ics.js', './js/util.js',

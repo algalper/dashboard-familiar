@@ -17,6 +17,7 @@ No build step: plain HTML, CSS and ES modules in `docs/`, no dependencies.
 
 - **UI language: Spanish**, everywhere (labels, dates, errors). Alfonso writes to Claude in English.
 - **Zero cost**, no login, minimalist, one shared view. Landscape iPad, large type, big tap targets.
+- **Typography: Apple's SF Pro everywhere** (set by Alfonso on 1 Dec 2026): titles, subtitles and body all use the system stack (`--display` for headings, `--sans` for text in `docs/css/app.css`), with Inter as fallback outside Apple devices. No serif or italic subtitles, no web fonts loaded.
 - **Weeks start on Monday** (L M X J V S D). Weekly goals reset Monday 00:00.
 - **People and colours** (one colour per person, used everywhere):
   | Person | Label | Colour | Prefix |
