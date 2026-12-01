@@ -80,7 +80,7 @@ export function demoTodoist() {
     sections: (pid) => wait(sections[pid] || []),
     tasks: () => wait(tasks.filter((x) => !x.checked)),
     completed: (since, until) => wait(completed.filter((c) => new Date(c.completed_at) >= since && new Date(c.completed_at) < until)),
-    addTask: (task) => { const x = t(task.content, task.project_id, { section_id: task.section_id || null, labels: task.labels || [], added_at: new Date().toISOString() }); if (task.due_string) x.due = { date: d(task.due_string.includes('mañana') ? 1 : 0), string: task.due_string, is_recurring: /cada/.test(task.due_string) }; tasks.push(x); return wait(x); },
+    addTask: (task) => { const x = t(task.content, task.project_id, { section_id: task.section_id || null, labels: task.labels || [], added_at: new Date().toISOString() }); if (task.due_date) x.due = { date: task.due_date, string: '', is_recurring: false }; else if (task.due_string) x.due = { date: d(task.due_string.includes('mañana') ? 1 : 0), string: task.due_string, is_recurring: /cada/.test(task.due_string) }; tasks.push(x); return wait(x); },
     updateTask: (tid, f) => { Object.assign(find(tid) || {}, f); return wait(find(tid)); },
     closeTask: (tid) => {
       const x = find(tid); if (!x) return wait(null);

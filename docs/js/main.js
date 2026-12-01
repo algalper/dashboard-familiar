@@ -1,7 +1,7 @@
 // Arranque: pinta la pantalla, atiende los toques y refresca los datos solo.
 import * as M from './model.js';
 import * as V from './views.js';
-import { esc, fmtTime, fmtShortDate, shortDay, norm, uid, PEOPLE } from './util.js';
+import { esc, fmtTime, fmtShortDate, shortDay, norm, uid, ymd, addDays, PEOPLE } from './util.js';
 
 const app = document.getElementById('app');
 const modalRoot = document.getElementById('modal');
@@ -197,6 +197,15 @@ function remember(menu, dish) {
     .map((r) => ({ name: r.name, minutes: r.minutes, ingredients: r.ingredients.map((i) => ({ name: i.name, atHome: false })) }));
 }
 
+// En «Nueva tarea», elegir un día en el calendario quita «Sin fecha / Hoy / Mañana», y al revés.
+document.addEventListener('change', (ev) => {
+  const f = ev.target.closest('form[data-act="task-save"]');
+  if (!f) return;
+  if (ev.target.name === 'date' && ev.target.value) f.querySelectorAll('input[name=when]').forEach((r) => { r.checked = false; });
+  if (ev.target.name === 'when') f.date.value = '';
+  f.date.classList.toggle('on', !!f.date.value);
+});
+
 // ---------- Formularios ----------
 document.addEventListener('submit', (ev) => {
   const f = ev.target.closest('form[data-act]');
@@ -214,9 +223,10 @@ document.addEventListener('submit', (ev) => {
     }
     case 'task-save':
       safely(() => {
-        const due = (data.due || '').trim() || data.when || '';
-        M.addTask({ projectKey: 'casa', content: data.content, person: data.who, dueString: due });
-        closeModal(); toast('Tarea añadida');
+        const projectKey = data.project || 'casa';
+        const dueDate = data.date || (data.when === 'hoy' ? ymd(new Date()) : data.when === 'manana' ? ymd(addDays(new Date(), 1)) : '');
+        M.addTask({ projectKey, content: data.content, person: data.who, dueDate });
+        closeModal(); toast(`Tarea añadida a ${projectKey === 'compra' ? 'Compra' : 'Casa'}`);
       });
       break;
     case 'goal-save':

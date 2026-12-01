@@ -345,52 +345,38 @@ export function menu() {
   </section>`;
 }
 
-// ---------- Tareas (y metas al lado) ----------
-function dueText(t, now) {
+// ---------- Tareas: una columna por persona, como Hábitos ----------
+function taskWhen(t, now) {
   if (!t.dueDate) return '';
   const late = t.dueDate < startOfDay(now);
-  const parts = [`${cap(DIAS[t.dueDate.getDay()])} ${t.dueDate.getDate()}`, inDays(t.dueDate, now)];
-  if (t.due?.datetime) parts[0] += ` ${fmtTime(new Date(t.due.datetime))}`;
-  if (t.due?.is_recurring && t.due.string) parts.push(t.due.string);
-  return `<small class="${late ? 'late' : ''}">${t.due?.is_recurring ? ICON.repeat : ''}${esc(parts.join(' · '))}</small>`;
+  const time = t.due?.datetime ? ` · ${fmtTime(new Date(t.due.datetime))}` : '';
+  const txt = late ? `Atrasada · ${shortDay(t.dueDate, now)}` : `${shortDay(t.dueDate, now)}${time}`;
+  return `<small class="${late ? 'late' : ''}">${t.due?.is_recurring ? ICON.repeat : ''}${esc(txt)}</small>`;
 }
 
-function taskRow(t, now) {
-  const tag = t.person !== 'familia' ? `<em class="tag" style="${pv(t.person)}">${PEOPLE[t.person].label}</em>` : '';
-  return `<button class="row task ${t._pending ? 'pending' : ''}" data-act="complete" data-id="${esc(t.id)}">${circ(false)}<span>${esc(t.title)}${dueText(t, now)}</span>${tag}</button>`;
-}
-
-function goalRow(g) {
-  return `<button class="row goal ${g.done ? 'done' : ''}" data-act="goal" data-id="${esc(g.id)}" style="${pv(g.person)}">${box(g.done)}<span>${esc(g.title)}</span><em class="tag">${PEOPLE[g.person].label}</em></button>`;
+function taskCard(t, now) {
+  return `<button class="tcard ${t._pending ? 'pending' : ''}" data-act="complete" data-id="${esc(t.id)}">${circ(false)}<span>${esc(t.title)}${taskWhen(t, now)}</span></button>`;
 }
 
 export function tareas() {
   const now = new Date();
-  const tasks = M.casa();
-  const sofia = tasks.filter((t) => t.person === 'sofia');
-  const rest = tasks.filter((t) => t.person !== 'sofia');
-  const pend = rest.filter((t) => !t.dueDate);
-  const prox = rest.filter((t) => t.dueDate).sort((a, b) => a.dueDate - b.dueDate);
-  sofia.sort((a, b) => (a.dueDate || Infinity) - (b.dueDate || Infinity));
+  const key = (t) => t.due?.datetime || t.due?.date || '';
+  // Primero las que tienen fecha (de la más temprana a la más lejana), luego las que no.
+  const tasks = M.casa().sort((a, b) => (a.dueDate ? 0 : 1) - (b.dueDate ? 0 : 1) || (a.dueDate - b.dueDate) || key(a).localeCompare(key(b)));
   const done = M.doneToday('casa');
-  const goals = M.goals(now);
-  const block = (title, list, extra = '') => `<div class="tblock"><div class="klabel">${title}</div>${list.map((t) => taskRow(t, now)).join('') || (extra ? '' : '<div class="nada">Nada por aquí</div>')}${extra}</div>`;
+  const people = [...PERSON_IDS, ...([...tasks, ...done].some((t) => t.person === 'familia') ? ['familia'] : [])];
+  const cols = people.map((p) => {
+    const mine = tasks.filter((t) => t.person === p);
+    const fin = done.filter((t) => t.person === p);
+    return `<div class="tcol" style="${pv(p)}">
+      <div class="phd">${ini(p)}<span>${PEOPLE[p].label.toUpperCase()}</span>${mine.length ? `<em>${mine.length}</em>` : ''}</div>
+      ${mine.map((t) => taskCard(t, now)).join('') || (fin.length ? '' : '<div class="nada">Sin tareas</div>')}
+      ${fin.map((t) => `<button class="tcard done" data-act="reopen" data-id="${esc(t.id)}">${circ(true)}<span>${esc(t.title)}</span></button>`).join('')}
+    </div>`;
+  }).join('');
   return `<section class="page tareas">
-    ${pageHead('Tareas y metas', 'Toca para marcar como hecha.', `<button class="btn" data-act="task-new">${ICON.plus}Tarea</button>`)}
-    <div class="tareas-main">
-      <div class="tcol">
-        ${block('PENDIENTES DE LA CASA', pend, done.map((t) => `<button class="row done" data-act="reopen" data-id="${esc(t.id)}">${circ(true)}<span>${esc(t.title)}</span></button>`).join(''))}
-        ${block('PRÓXIMOS', prox)}
-        ${block('SOFÍA', sofia)}
-      </div>
-      <aside class="gcol">
-        <div class="gcol-h"><h2>Metas</h2><button class="btn small" data-act="goal-new">${ICON.plus}Meta</button></div>
-        <div class="klabel">ESTA SEMANA</div>
-        ${goals.filter((g) => g.period === 'semana').map(goalRow).join('') || '<div class="nada">Sin metas semanales</div>'}
-        <div class="klabel">ESTE MES</div>
-        ${goals.filter((g) => g.period === 'mes').map(goalRow).join('') || '<div class="nada">Sin metas del mes</div>'}
-      </aside>
-    </div>
+    ${pageHead('Tareas', 'Toca la tarea cuando la hagas.', `<button class="btn" data-act="task-new">${ICON.plus}Tarea</button>`)}
+    <div class="tcols">${cols}</div>
   </section>`;
 }
 
@@ -542,18 +528,22 @@ export function ajustes(ui) {
 const whoPicker = (sel = 'familia') => `<div class="who">${[...PERSON_IDS, 'familia'].map((p) => `<label style="${pv(p)}"><input type="radio" name="who" value="${p}" ${p === sel ? 'checked' : ''}><span>${PEOPLE[p].label}</span></label>`).join('')}</div>`;
 
 export function taskModal() {
-  const whens = [['', 'Sin fecha'], ['hoy', 'Hoy'], ['mañana', 'Mañana'], ['el sábado', 'Este finde'], ['el lunes', 'El lunes'], ['cada mes', 'Cada mes']];
+  const projects = [['casa', 'Casa'], ['compra', 'Compra']].filter(([k]) => M.state.cache.projects?.[k]);
+  const whens = [['', 'Sin fecha'], ['hoy', 'Hoy'], ['manana', 'Mañana']];
+  const ppl = [...PERSON_IDS, 'familia'];
   return `<form class="modal" data-act="task-save">
     <h2>Nueva tarea</h2>
     <input name="content" placeholder="¿Qué hay que hacer?" required autocomplete="off">
-    <div class="klabel">QUIÉN</div>${whoPicker()}
-    <div class="klabel">CUÁNDO</div>
-    <div class="when">${whens.map(([v, l], i) => `<label><input type="radio" name="when" value="${v}" ${i === 0 ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>
-    <input name="due" placeholder="U otra fecha: «viernes 18:00», «cada lunes», «15 dic»" autocomplete="off">
-    <div class="actions"><button type="button" class="btn ghost" data-act="close">Cancelar</button><button class="btn">Añadir a Casa</button></div>
+    <div class="klabel">PROYECTO</div>
+    <div class="when">${projects.map(([k, l], i) => `<label><input type="radio" name="project" value="${k}" ${i === 0 ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>
+    <div class="klabel">QUIÉN</div>
+    <div class="who">${ppl.map((p) => `<label style="${pv(p)}"><input type="radio" name="who" value="${p}" required><span>${PEOPLE[p].label}</span></label>`).join('')}</div>
+    <div class="klabel">FECHA</div>
+    <div class="when">${whens.map(([v, l], i) => `<label><input type="radio" name="when" value="${v}" ${i === 0 ? 'checked' : ''}><span>${l}</span></label>`).join('')}
+      <span class="hint when-or">u otro día</span><input type="date" name="date" class="datein" min="${ymd(new Date())}" aria-label="Otro día" title="Otro día"></div>
+    <div class="actions"><button type="button" class="btn ghost" data-act="close">Cancelar</button><button class="btn">Crear en Todoist</button></div>
   </form>`;
 }
-
 export function goalModal() {
   return `<form class="modal" data-act="goal-save">
     <h2>Nueva meta</h2>
