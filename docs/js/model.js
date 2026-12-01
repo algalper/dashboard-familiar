@@ -265,7 +265,7 @@ function logGoal(taskId, person, date, content, period) {
 }
 
 // Crea una tarea. person: papa | mama | sofia | familia. Se añade el prefijo y la etiqueta.
-export function addTask({ projectKey, content, person = 'familia', sectionName, dueString }) {
+export function addTask({ projectKey, content, person = 'familia', sectionName, dueString, dueDate }) {
   const projectId = P()[projectKey];
   if (!projectId) throw new Error(`No encuentro el proyecto "${cap1(projectKey)}" en Todoist.`);
   const prefix = person !== 'familia' ? `${PEOPLE[person].initial}: ` : '';
@@ -275,12 +275,13 @@ export function addTask({ projectKey, content, person = 'familia', sectionName, 
     const sec = (state.cache.sections[projectId] || []).find((s) => norm(s.name) === norm(sectionName));
     if (sec) payload.section_id = sec.id;
   }
-  if (dueString) { payload.due_string = dueString; payload.due_lang = 'es'; }
+  if (dueDate) payload.due_date = dueDate; // AAAA-MM-DD
+  else if (dueString) { payload.due_string = dueString; payload.due_lang = 'es'; }
   const tempId = `tmp-${uid()}`;
   const temp = {
     id: tempId, content: payload.content, project_id: projectId, section_id: payload.section_id || null,
     labels: payload.labels || [], description: '', added_at: new Date().toISOString(),
-    due: dueString ? guessDue(dueString) : null, _pending: true,
+    due: dueDate ? { date: dueDate, string: '', is_recurring: false } : dueString ? guessDue(dueString) : null, _pending: true,
   };
   enqueue({ type: 'add', tempId, payload, temp });
   return tempId;
