@@ -163,12 +163,15 @@ function personColumn(person, now, ui, habits) {
   const goalRow = (g) => `<button class="item mini goal ${g.done ? 'done' : ''}" data-act="goal" data-id="${esc(g.id)}">${box(g.done)}<span>${esc(g.title)}</span><em>${g.period === 'mes' ? 'Mes' : 'Semana'}</em></button>`;
   const mine = habits.filter((h) => h.person === person && (h.pending || h.doneToday)).sort((a, b) => b.pending - a.pending);
   const habitRow = (h) => `<button class="item mini hab-mini ${h.doneToday ? 'done' : ''}" data-act="habit" data-id="${esc(h.id)}">${circ(h.doneToday)}<span>${esc(h.title)}</span>${h.kind === 'times' ? `<em>${Math.min(h.count, h.target)}/${h.target}</em>` : ''}</button>`;
-  return `<div class="pcol" style="${pv(person)}">
+  // Tres recuadros (tareas, metas, hábitos); la rejilla compartida los alinea entre las tres columnas.
+  return `<div class="pcol ${M.hasHabits() ? 'four' : ''}" style="${pv(person)}">
     <div class="phd">${ini(person)}<span>${p.label.toUpperCase()}</span></div>
-    ${colBlock(`${person}-p1`, '<i class="p1">P1</i> PRIORIDAD', p1Tasks(person), task('mini p1t'), ui, 'Sin tareas P1')}
-    ${colBlock(`${person}-next`, 'PRÓXIMAS', nextTasks(person), task(''), ui, 'Nada próximo')}
-    ${colBlock(`${person}-goals`, 'METAS', goals, goalRow, ui, 'Sin metas')}
-    ${M.hasHabits() ? colBlock(`${person}-habits`, 'HÁBITOS · HOY', mine, habitRow, ui, 'Nada para hoy') : ''}
+    <div class="pblk">
+      ${colBlock(`${person}-p1`, '<i class="p1">P1</i> PRIORIDAD', p1Tasks(person), task('mini p1t'), ui, 'Sin tareas P1')}
+      ${colBlock(`${person}-next`, 'PRÓXIMAS', nextTasks(person), task(''), ui, 'Nada próximo')}
+    </div>
+    <div class="pblk">${colBlock(`${person}-goals`, 'METAS', goals, goalRow, ui, 'Sin metas')}</div>
+    ${M.hasHabits() ? `<div class="pblk">${colBlock(`${person}-habits`, 'HÁBITOS · HOY', mine, habitRow, ui, 'Nada para hoy')}</div>` : ''}
   </div>`;
 }
 
