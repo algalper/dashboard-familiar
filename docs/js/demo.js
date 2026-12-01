@@ -18,7 +18,7 @@ export function demoTodoist() {
   const d = (k) => ymd(addDays(now, k));
   const wk = startOfWeek(now);
   const old = addDays(wk, -20).toISOString();
-  const t = (content, project_id, extra = {}) => ({ id: id(), content, project_id, section_id: null, labels: [], due: null, description: '', added_at: old, checked: false, ...extra });
+  const t = (content, project_id, extra = {}) => ({ id: id(), content, project_id, section_id: null, labels: [], due: null, priority: 1, description: '', added_at: old, checked: false, ...extra });
   const sec = (name) => sections['p-compra'].find((s) => s.name === name).id;
   const tasks = [
     t('Leche', 'p-compra', { section_id: sec('Lácteos y huevo') }),
@@ -30,28 +30,37 @@ export function demoTodoist() {
     t('Cambiar la bombilla del pasillo', 'p-casa', { labels: ['papa'] }),
     t('M devolver chaqueta', 'p-casa'),
     t('Ordenar el trastero', 'p-casa'),
-    t('Comprar regalo para la abuela', 'p-casa', { labels: ['mama'], due: { date: d(0), string: 'hoy', is_recurring: false } }),
+    t('Comprar regalo para la abuela', 'p-casa', { labels: ['mama'], priority: 4, due: { date: d(0), string: 'hoy', is_recurring: false } }),
+    t('Renovar el DNI', 'p-casa', { labels: ['mama'], due: { date: d(4), string: '', is_recurring: false } }),
+    t('Llamar al seguro del coche', 'p-casa', { labels: ['papa'], priority: 4 }),
+    t('Montar la cuna nueva', 'p-casa', { labels: ['papa'], due: { date: d(1), string: 'mañana', is_recurring: false } }),
+    t('Revisar la declaración', 'p-casa', { labels: ['papa'], due: { date: d(5), string: '', is_recurring: false } }),
+    t('Arreglar la persiana', 'p-casa', { labels: ['papa'], due: { date: d(8), string: '', is_recurring: false } }),
     t('Pagar internet', 'p-casa', { due: { date: d(2), string: 'cada mes', is_recurring: true } }),
     t('Cambiar el filtro del agua', 'p-casa', { labels: ['papa'], due: { date: d(6), string: 'cada 3 meses', is_recurring: true } }),
-    t('Vacuna de los 6 meses', 'p-casa', { labels: ['sofia'], due: { date: d(3), string: '2 dic', is_recurring: false } }),
+    t('Vacuna de los 6 meses', 'p-casa', { labels: ['sofia'], priority: 4, due: { date: d(3), string: '2 dic', is_recurring: false } }),
     t('Revisión con la pediatra', 'p-casa', { labels: ['sofia'], due: { date: d(9), string: '', is_recurring: false } }),
     t('Ver guarderías', 'p-casa', { labels: ['sofia'] }),
-    t('ITV del coche', 'p-casa', { labels: ['papa'], due: { date: d(-1), string: '', is_recurring: false } }),
+    t('ITV del coche', 'p-casa', { labels: ['papa'], priority: 4, due: { date: d(-1), string: '', is_recurring: false } }),
     t('Caminar 8.000 pasos', 'p-metas', { section_id: 's-sem', labels: ['papa'], due: { date: ymd(addDays(wk, 7)), string: 'cada lunes', is_recurring: true } }),
     t('Leer 20 minutos', 'p-metas', { section_id: 's-sem', labels: ['mama'], due: { date: ymd(wk), string: 'cada lunes', is_recurring: true } }),
     t('Paseo al aire libre', 'p-metas', { section_id: 's-sem', labels: ['sofia'], due: { date: ymd(wk), string: 'cada lunes', is_recurring: true } }),
     t('Cena fuera los dos', 'p-metas', { section_id: 's-mes', due: { date: d(10), string: 'cada mes', is_recurring: true } }),
     t('Llamar a los abuelos', 'p-metas', { section_id: 's-mes', labels: ['mama'], due: { date: d(3), string: 'cada mes', is_recurring: true } }),
+    t('Correr 10 km', 'p-metas', { section_id: 's-mes', labels: ['papa'], due: { date: d(12), string: 'cada mes', is_recurring: true } }),
+    t('Terminar un libro', 'p-metas', { section_id: 's-mes', labels: ['mama'], due: { date: d(15), string: 'cada mes', is_recurring: true } }),
+    t('Clase de inglés', 'p-metas', { section_id: 's-sem', labels: ['mama'], due: { date: ymd(wk), string: 'cada lunes', is_recurring: true } }),
   ];
   const completed = [];
+  const byTitle = (c) => tasks.find((x) => x.content === c);
   // Historial de metas para que el calendario de puntos tenga algo.
   for (let k = 1; k < 26; k++) {
     const day = addDays(startOfDay(now), -k);
-    if (k % 7 === 2) completed.push({ id: tasks.at(-5).id, content: 'Caminar 8.000 pasos', project_id: 'p-metas', completed_at: new Date(day.getTime() + 9 * 3600e3).toISOString(), labels: ['papa'] });
-    if (k % 7 === 4) completed.push({ id: tasks.at(-4).id, content: 'Leer 20 minutos', project_id: 'p-metas', completed_at: new Date(day.getTime() + 21 * 3600e3).toISOString(), labels: ['mama'] });
-    if (k % 7 === 5 && k > 8) completed.push({ id: tasks.at(-3).id, content: 'Paseo al aire libre', project_id: 'p-metas', completed_at: new Date(day.getTime() + 11 * 3600e3).toISOString(), labels: ['sofia'] });
+    if (k % 7 === 2) completed.push({ id: byTitle('Caminar 8.000 pasos').id, content: 'Caminar 8.000 pasos', project_id: 'p-metas', completed_at: new Date(day.getTime() + 9 * 3600e3).toISOString(), labels: ['papa'] });
+    if (k % 7 === 4) completed.push({ id: byTitle('Leer 20 minutos').id, content: 'Leer 20 minutos', project_id: 'p-metas', completed_at: new Date(day.getTime() + 21 * 3600e3).toISOString(), labels: ['mama'] });
+    if (k % 7 === 5 && k > 8) completed.push({ id: byTitle('Paseo al aire libre').id, content: 'Paseo al aire libre', project_id: 'p-metas', completed_at: new Date(day.getTime() + 11 * 3600e3).toISOString(), labels: ['sofia'] });
   }
-  completed.push({ id: tasks.at(-5).id, content: 'Caminar 8.000 pasos', project_id: 'p-metas', completed_at: new Date(Math.max(wk.getTime() + 8 * 3600e3, now.getTime() - 3 * 3600e3)).toISOString(), labels: ['papa'] });
+  completed.push({ id: byTitle('Caminar 8.000 pasos').id, content: 'Caminar 8.000 pasos', project_id: 'p-metas', completed_at: new Date(Math.max(wk.getTime() + 8 * 3600e3, now.getTime() - 3 * 3600e3)).toISOString(), labels: ['papa'] });
   // Hábitos: lo hecho cada día de esta semana (0 = lunes) y si ya está hecho hoy.
   const daily = (k) => ({ date: d(k), string: 'cada día', is_recurring: true });
   const habit = (content, labels, due, days, today) => {
@@ -80,7 +89,7 @@ export function demoTodoist() {
     sections: (pid) => wait(sections[pid] || []),
     tasks: () => wait(tasks.filter((x) => !x.checked)),
     completed: (since, until) => wait(completed.filter((c) => new Date(c.completed_at) >= since && new Date(c.completed_at) < until)),
-    addTask: (task) => { const x = t(task.content, task.project_id, { section_id: task.section_id || null, labels: task.labels || [], added_at: new Date().toISOString() }); if (task.due_date) x.due = { date: task.due_date, string: '', is_recurring: false }; else if (task.due_string) x.due = { date: d(task.due_string.includes('mañana') ? 1 : 0), string: task.due_string, is_recurring: /cada/.test(task.due_string) }; tasks.push(x); return wait(x); },
+    addTask: (task) => { const x = t(task.content, task.project_id, { section_id: task.section_id || null, labels: task.labels || [], priority: task.priority || 1, added_at: new Date().toISOString() }); if (task.due_date) x.due = { date: task.due_date, string: '', is_recurring: false }; else if (task.due_string) x.due = { date: d(task.due_string.includes('mañana') ? 1 : 0), string: task.due_string, is_recurring: /cada/.test(task.due_string) }; tasks.push(x); return wait(x); },
     updateTask: (tid, f) => { Object.assign(find(tid) || {}, f); return wait(find(tid)); },
     closeTask: (tid) => {
       const x = find(tid); if (!x) return wait(null);
